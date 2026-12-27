@@ -850,7 +850,7 @@ resize();to=target();cur=to;updateUI();drawBrush();
 if(STILL){reveal=1;auto=false}
 // 아래 섹션은 화면에 들어올 때 한 번 떠오른다
 if(!STILL&&!calm&&"IntersectionObserver" in window){
-  const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}}),{rootMargin:"0px 0px -6% 0px"});
+  const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}}));
   document.querySelectorAll(".stats,.lead,.tools,.duo,#rankH,.rank,.tablewrap,.wrap>h2,.note").forEach((e,i)=>{e.classList.add("rise");e.style.transitionDelay=Math.min(i,4)*60+"ms";io.observe(e)});
 }
 invalidate();
