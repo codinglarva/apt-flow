@@ -150,6 +150,12 @@ def collect(get, key, table=None):
             continue
         series[name] = s
         print(f"{name}: {len(s)}개월 ({min(s)} ~ {max(s)})", file=sys.stderr)
+    # 지도용 지역은 필수 지역이 정한 기간을 줄이지 못한다. 그 기간을 다 채우지 못하면 뺀다
+    months, _ = build({r: series[r] for r in REGIONS})
+    for name in [r for r in series if r not in REGIONS]:
+        if any(series[name].get(m) is None for m in months):
+            print(f"{name}: {months[0]} ~ {months[-1]} 중 빈 달이 있어 뺌", file=sys.stderr)
+            del series[name]
     months, regs = build(series)
     return {
         "source": "한국부동산원 R-ONE",
