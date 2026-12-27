@@ -328,7 +328,7 @@ cv.addEventListener("pointermove",e=>{
   const m=best;
   tip.innerHTML=`<div class="m num">${months[m]} · 기준 ${months[i0]}</div>`+[...SERIES].sort((a,b)=>reb(b,m)-reb(a,m)).map(s=>{const v=reb(s,m);return `<div class="r"><span><b style="background:${s.color}"></b>${s.name}</span><span class="num">${v.toFixed(1)} <span class="${v>=100?"up":"down"}">${pct(v-100)}</span></span></div>`}).join("");
   tip.style.display="block";
-  const tw_=tip.offsetWidth;tip.style.left=Math.max(8,mx>W/2?mx-16-tw_:mx+16)+"px";tip.style.top=Math.max(8,Math.min(my-70,H-tip.offsetHeight-8))+"px";
+  const tw_=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(mx>W/2?mx-16-tw_:mx+16,W-tw_-8))+"px";tip.style.top=Math.max(8,Math.min(my-70,H-tip.offsetHeight-8))+"px";
 });
 const end=()=>{dragging=null;cv.classList.remove("drag")};
 cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
