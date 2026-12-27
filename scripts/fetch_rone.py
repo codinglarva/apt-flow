@@ -9,6 +9,7 @@
 - 호출 사이에 쉬어 가며 받는다 (통계표 목록 1~수 회, 항목 1회, 지역·서울 구마다 1~2회).
 - R-ONE은 짧은 시간에 여러 번 호출하면 한동안 연결을 거부한다. 받은 응답은 그달 동안
   scripts/.cache에 남기므로, 중간에 끊기면 시간을 두고 다시 실행해 남은 부분만 받는다.
+  그달에 새 지수가 공표된 뒤에는 --refresh로 받아 둔 응답을 버리고 새로 받는다.
 """
 import argparse, hashlib, json, os, re, sys, time, urllib.parse, urllib.request
 from datetime import date
@@ -18,6 +19,7 @@ REGIONS = ["서울", "경기", "인천", "세종", "부산", "대구", "전국"]
 EXTRA = ["광주", "대전", "울산", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"]  # 지도용. 못 받으면 빼고 저장한다
 SUB = ["서울"]  # 이 시도는 구 단위도 받는다. 못 받은 구는 빼고 저장한다
 PAUSE = 5.0  # 호출 간격(초)
+REFRESH = False  # True면 받아 둔 응답을 읽지 않고 새로 받는다 (--refresh)
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
 
 
@@ -31,7 +33,7 @@ def rows(get, key, endpoint, **query):
     """한 엔드포인트의 모든 페이지를 모은다. 이번 달에 이미 받은 응답은 캐시에서 읽는다."""
     tag = hashlib.sha1(json.dumps([endpoint, query], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
     cache = os.path.join(CACHE, f"{date.today():%Y-%m}_{endpoint}_{tag}.json") if CACHE else None
-    if cache and os.path.exists(cache):
+    if cache and os.path.exists(cache) and not REFRESH:
         with open(cache, encoding="utf-8") as f:
             return json.load(f)
     out, size = [], 1000
@@ -203,7 +205,12 @@ def main():
     ap.add_argument("--table", help="통계표 ID (생략하면 이름으로 찾는다)")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "prototype", "data.js"))
     ap.add_argument("--cached", action="store_true", help="R-ONE을 호출하지 않고 이번 달에 받아 둔 응답만으로 저장한다")
+    ap.add_argument("--refresh", action="store_true", help="이번 달에 받아 둔 응답을 쓰지 않고 새로 받는다 (새 달 지수가 공표된 뒤)")
     a = ap.parse_args()
+    if a.cached and a.refresh:
+        ap.error("--cached와 --refresh는 함께 쓸 수 없습니다.")
+    global REFRESH
+    REFRESH = a.refresh
     key = os.environ.get("RONE_API_KEY", "").strip()
     if not key and not a.cached:
         raise SystemExit("RONE_API_KEY 환경변수에 R-ONE 인증키를 넣어 주세요.")
