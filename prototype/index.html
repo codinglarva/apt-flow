@@ -542,6 +542,7 @@ function stepMap(){
     const t=r.s&&r.c>0?.03+HMAX*r.c/mapUp:.03,d=t-r.h;
     if(Math.abs(d)>.0015){r.h+=d*.2;busy=true}else r.h=t;
   }
+  if(tipAt&&(tipAt.m!==m||tipAt.c!==tipAt.r.c))mapTip(tipAt.r,tipAt.x,tipAt.y);   // 열린 말풍선도 지도와 같은 달을 따라간다
   return busy;
 }
 const mix3=(a,b,t,k)=>`rgb(${Math.min(255,(a[0]+(b[0]-a[0])*t)*k)|0},${Math.min(255,(a[1]+(b[1]-a[1])*t)*k)|0},${Math.min(255,(a[2]+(b[2]-a[2])*t)*k)|0})`;
@@ -654,9 +655,10 @@ function mapHit(x,y){
   return null;
 }
 const mapUnhover=()=>{if(mhover){mhover=null;invalidate()}mapTip(null)};   // 기간·보기가 바뀌면 지도 말풍선의 값이 낡으므로 닫는다
+let tipAt=null;
 function mapTip(r,x,y){
-  if(!r){mtip.style.display="none";return}
-  const m=mapMonth();
+  if(!r){mtip.style.display="none";tipAt=null;return}
+  const m=mapMonth();tipAt={r,x,y,m,c:r.c};
   mtip.innerHTML=`<div class="m">${r.name} · ${ym(months[m])}</div>`+(r.s?`<div class="r"><span>${mode==="cum"?dur(m-i0)+" 동안":mode==="yoy"?"1년 전보다":"최고점보다"}</span><span class="num ${r.c>=0?"up":"down"}">${pct(r.c)}</span></div>${mode==="cum"?`<div class="r"><span>${BASE}억이던 집</span><span class="num">${won(BASE*(1+r.c/100))}</span></div>`:""}<div class="a">${r.s.on?"누르면 흐름 차트에서 뺍니다":"누르면 흐름 차트에 넣습니다"}</div>`:`<div class="a">이 지역은 받아온 자료가 없습니다</div>`);
   mtip.style.display="block";
   const w=mtip.offsetWidth;mtip.style.left=Math.max(8,Math.min(x>MW/2?x-14-w:x+14,MW-w-8))+"px";mtip.style.top=Math.max(8,Math.min(y-60,MH-mtip.offsetHeight-8))+"px";
