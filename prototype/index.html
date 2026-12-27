@@ -272,10 +272,13 @@ let metric="sale";
 const METRICS={sale:{name:"매매",kind:"아파트 매매가격지수"}};
 if(!REAL){
   METRICS.rent={name:"전세",kind:"아파트 전세가격지수"};METRICS.ratio={name:"전세가율",kind:"아파트 전세가율",lvl:true};
-  let k=0;for(const key in SCOPES)for(const s of SCOPES[key].all){
+  let k=0;const made=new Map();                      // 같은 매매 시계열(시도와 드릴다운의 평균 행)은 같은 전세 값을 쓴다
+  for(const key in SCOPES)for(const s of SCOPES[key].all){
+    if(made.has(s.raw)){s.data=made.get(s.raw);continue}
     const a=s.raw,ph=(k++)*1.7,rent=a.map((v,m)=>Math.round((100+(a[Math.max(0,m-8)]-100)*.55+Math.sin(m/21+ph)*1.5)*100)/100);   // 전세는 매매보다 늦고 완만하게
     const base=110-a[SN-1]*.5;                                                                                                   // 많이 오른 곳일수록 전세가율이 낮다
     s.data={sale:a,rent,ratio:a.map((v,m)=>Math.round(base*(rent[m]/rent[SN-1])/(v/a[SN-1])*100)/100)};
+    made.set(a,s.data);
   }
 }
 const LVL=()=>!!METRICS[metric].lvl;                 // 지수가 아니라 % 수준 값. 변화는 나누지 않고 뺀다(%p)
