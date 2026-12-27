@@ -178,6 +178,9 @@ function P(x,y,z){
 const line=(a,b)=>{cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke()};
 const yOf=v=>(v-cur.lo)/(cur.hi-cur.lo)*YH;
 const xOf=k=>-XW+2*XW*k/(K-1);
+const xM=m=>-XW+2*XW*(m-i0)/(i1-i0);           // 월 인덱스 → x
+const reb=(s,m)=>s.raw[m]/s.raw[i0]*100;        // 기준월 100으로 맞춘 값
+function segDist(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;const t=l?Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/l)):0;return Math.hypot(px-a[0]-t*dx,py-a[1]-t*dy)}
 
 function niceStep(span){const raw=span/5,p=Math.pow(10,Math.floor(Math.log10(raw)));const n=raw/p;return (n<1.5?1:n<3.5?2:n<7.5?5:10)*p}
 
@@ -253,15 +256,15 @@ function draw(){
   }
   // 호버: 해당 월의 세로 단면
   if(hover!=null&&tw>=1){
-    const k=hover,x=xOf(k);
+    const m=hover,x=xM(m);
     cx.strokeStyle="rgba(255,255,255,.22)";
     line(P(x,0,-ZD),P(x,0,ZD));
     SERIES.forEach((s,i)=>{
-      const a=P(x,0,s.z),b=P(x,yOf(cur.vals[i][k]),s.z);
+      const a=P(x,0,s.z),b=P(x,yOf(reb(s,m)),s.z);
       cx.strokeStyle="rgba(255,255,255,.22)";line(a,b);
       cx.beginPath();cx.arc(b[0],b[1],4.5,0,7);cx.fillStyle="#0a0a0a";cx.fill();cx.strokeStyle=s.color;cx.lineWidth=2;cx.stroke();cx.lineWidth=1;
     });
-    const a=P(x,yOf(cur.vals[0][k]),SERIES[0].z),b=P(x,yOf(cur.vals[1][k]),SERIES[1].z);
+    const a=P(x,yOf(reb(SERIES[0],m)),SERIES[0].z),b=P(x,yOf(reb(SERIES[1],m)),SERIES[1].z);
     cx.setLineDash([2,4]);cx.strokeStyle="rgba(255,255,255,.3)";line(a,b);cx.setLineDash([]);
   }
 }
@@ -281,11 +284,15 @@ cv.addEventListener("pointerdown",e=>{dragging={x:e.clientX,y:e.clientY,yaw,pitc
 cv.addEventListener("pointermove",e=>{
   if(dragging){yaw=Math.max(-1.15,Math.min(1.15,dragging.yaw+(e.clientX-dragging.x)*.006));pitch=Math.max(.04,Math.min(1.1,dragging.pitch+(e.clientY-dragging.y)*.005));return}
   const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  if(tw<1){hover=null;tip.style.display="none";return}
   let best=null,bd=1e9;
-  for(let k=0;k<K;k++){const p=P(xOf(k),yOf(cur.vals[0][k]),SERIES[0].z),q=P(xOf(k),0,SERIES[0].z);const d=Math.abs((p[0]+q[0])/2-mx);if(d<bd){bd=d;best=k}}
-  if(bd>40||tw<1){hover=null;tip.style.display="none";return}
+  for(const s of SERIES)for(let m=i0;m<=i1;m++){
+    const d=segDist(mx,my,P(xM(m),yOf(reb(s,m)),s.z),P(xM(m),0,s.z));
+    if(d<bd){bd=d;best=m}
+  }
+  if(bd>40){hover=null;tip.style.display="none";return}
   hover=best;
-  const m=Math.round(i0+(i1-i0)*best/(K-1));
+  const m=best;
   tip.innerHTML=`<div class="m num">${months[m]} · 기준 ${months[i0]}</div>`+SERIES.map(s=>{const v=s.raw[m]/s.raw[i0]*100;return `<div class="r"><span><b style="background:${s.color}"></b>${s.name}</span><span class="num">${v.toFixed(1)} <span class="${v>=100?"up":"down"}">${pct(v-100)}</span></span></div>`}).join("");
   tip.style.display="block";
   const tw_=tip.offsetWidth;tip.style.left=Math.min(Math.max(8,mx+16),W-tw_-8)+"px";tip.style.top=Math.max(8,my-70)+"px";
