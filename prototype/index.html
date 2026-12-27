@@ -314,8 +314,8 @@ function drawRank(){
   const neg=rows.some(x=>x.c<0),pos=rows.some(x=>x.c>0),z=neg&&pos?50:neg?100:0,half=neg&&pos?50:100,el=document.getElementById("rank");
   document.getElementById("rankH").textContent="지역 순위 · "+(mode==="cum"?`${ym(months[i0])}부터 ${ym(months[i1])}까지 변동`:mode==="yoy"?`${ym(months[i1])}, 1년 전보다`:`${ym(months[i1])}, 기간 내 최고점보다`)+" · 누르면 차트에 넣거나 뺍니다";
   el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
-  el.innerHTML=rows.map((x,i)=>{const w=Math.abs(x.c)/mx*half,up=x.c>=0;
-    return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${i+1}</span><i style="background:${x.s.color}"></i><span>${x.s.name}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
+  let n=0;el.innerHTML=rows.map(x=>{const w=Math.abs(x.c)/mx*half,up=x.c>=0;
+    return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.name==="전국"?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.name==="전국"?'<span class="ref">평균</span>':""}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
 }
 document.getElementById("rank").onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
 // 좁은 화면에서는 로고 줄은 흘려보내고 보기·기간·재생 줄만 위에 붙인다
