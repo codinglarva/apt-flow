@@ -669,7 +669,7 @@ const end=()=>{dragging=null;cv.classList.remove("drag")};
 // 터치는 손가락을 올려 둘 수 없으므로, 끌지 않고 톡 누르면 그 자리의 월별 값을 띄워 둔다
 cv.addEventListener("pointerup",e=>{
   const d=dragging;end();
-  if(d&&e.pointerType==="touch"&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)cv.dispatchEvent(new PointerEvent("pointermove",{clientX:e.clientX,clientY:e.clientY,pointerType:"touch"}));
+  if(d&&e.pointerType==="touch"&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8){yaw=d.yaw;pitch=d.pitch;cv.dispatchEvent(new PointerEvent("pointermove",{clientX:d.x,clientY:d.y,pointerType:"touch"}))}   // 손가락이 살짝 밀렸어도 처음 누른 자리·각도로 찾는다
 });
 cv.addEventListener("pointercancel",end);
 cv.addEventListener("pointerleave",e=>{if(!dragging&&e.pointerType!=="touch"){hover=null;tip.style.display="none";invalidate()}});
