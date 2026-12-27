@@ -111,7 +111,7 @@
 <script src="data.js" onerror="void 0"></script>
 <script>
 // data.js(scripts/fetch_rone.py가 만든 실제 R-ONE 지수)가 있으면 그것을 쓰고, 없으면 아래 가상 샘플을 쓴다.
-const REAL=(d=>d&&Array.isArray(d.months)&&d.months.length>12&&d.regions?d:null)(window.APT_DATA);
+const REAL=(d=>d&&Array.isArray(d.months)&&d.months.length>=4&&d.regions?d:null)(window.APT_DATA);
 // ───────── 샘플 데이터 (가상) ─────────
 const START=[2012,1], END=[2026,11];
 const ANCH={
@@ -148,6 +148,7 @@ if(REAL){
   const b=document.getElementById("srcBadge");b.textContent=`R-ONE 실제 지수 · ${REAL.fetched||""} 수집`;
   document.getElementById("srcNote").textContent=`한국부동산원 R-ONE 월간 아파트 매매가격지수(통계표 ${REAL.table||"-"})입니다. 지수는 시세 흐름을 나타내는 값이며 개별 실거래 가격이 아닙니다.`;
 }
+else if(window.APT_DATA)document.getElementById("srcBadge").textContent="data.js를 쓸 수 없어 샘플 데이터 표시 (4개월 이상 필요)";
 ALL.forEach(s=>s.color=`rgb(${s.rgb})`);
 let SERIES=[];
 function layout(){
