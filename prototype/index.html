@@ -258,7 +258,7 @@ function target(){
 function setRange(a,b){
   a=Math.max(minStart(),Math.min(a,N-4));b=Math.max(a+3,Math.min(b,N-1));
   if(a===i0&&b===i1&&cur)return;
-  hover=null;tip.style.display="none";
+  hover=null;tip.style.display="none";mapUnhover();
   i0=a;i1=b;from=cur?snapshot():null;to=target();tw=from?0:1;if(!from)cur=to;
   updateUI();drawBrush();invalidate();
 }
@@ -593,6 +593,7 @@ function mapHit(x,y){
   }
   return null;
 }
+const mapUnhover=()=>{if(mhover){mhover=null;invalidate()}mapTip(null)};   // 기간·보기가 바뀌면 지도 말풍선의 값이 낡으므로 닫는다
 function mapTip(r,x,y){
   if(!r){mtip.style.display="none";return}
   const m=mapMonth();
@@ -676,7 +677,7 @@ const modesEl=document.getElementById("modes");
 if(N<16)modesEl.querySelector('[data-v=yoy]').disabled=true;
 modesEl.onclick=e=>{
   const v=e.target.dataset&&e.target.dataset.v;if(!v||v===mode||e.target.disabled)return;
-  mode=v;hover=null;tip.style.display="none";
+  mode=v;hover=null;tip.style.display="none";mapUnhover();
   if(i0<minStart()){i0=minStart();i1=Math.max(i1,i0+3)}
   from=cur?snapshot():null;to=target();tw=from?0:1;if(!from)cur=to;
   updateUI();drawBrush();invalidate();
@@ -686,7 +687,7 @@ let speed=.018;
 const playBtn=document.getElementById("play");
 playBtn.onclick=()=>{
   if(reveal<1){reveal=1;speed=.018;playBtn.textContent="▶ 재생";invalidate();return}
-  hover=null;tip.style.display="none";reveal=0;speed=1/Math.max(180,Math.min(480,(i1-i0)*4));playBtn.textContent="■ 정지";invalidate();
+  hover=null;tip.style.display="none";mapUnhover();reveal=0;speed=1/Math.max(180,Math.min(480,(i1-i0)*4));playBtn.textContent="■ 정지";invalidate();
 };
 
 // ───────── 기간 브러시 ─────────
