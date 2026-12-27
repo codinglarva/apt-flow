@@ -134,6 +134,11 @@ def collect(get, key, table=None):
         s = {}
         try:
             got = rows(get, key, "SttsApiTblData", **q)
+        except SystemExit as e:
+            if core:
+                raise
+            print(f"{name}: {e} (건너뜀)", file=sys.stderr)
+            continue
         except OSError as e:
             if core:
                 raise
