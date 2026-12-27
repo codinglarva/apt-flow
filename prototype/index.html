@@ -10,14 +10,17 @@
     --text:#ededed; --mute:#8a8a8a; --dim:#5a5a5a;
     --green:#3ecf8e; --green-dim:rgba(62,207,142,.14); --white:#d9d9d9; --red:#ff6369;
     --raise:#161616; --track:#1b1b1b; --line3:#3a3a3a;
-    /* 글자: 11 보조 · 12 라벨 · 13 본문.  모서리: 패널 10 · 컨트롤 8 · 목록 줄 6.  간격: 묶음 12 · 섹션 24.  버튼 높이: 주 조작 32 · 보조 26 */
-    --xs:11px; --sm:12px; --md:13px; --r:10px; --rc:8px; --rs:6px; --gap:12px; --sec:24px; --h1:32px; --h2:26px;
+    /* 모서리: 패널 10 · 컨트롤 8 · 목록 줄 6.  간격: 묶음 12 · 섹션 24.  버튼 높이: 주 조작 32 · 보조 26 */
+    --xs:11px; --sm:12px; --md:13px; --lg:16px; --xl:20px; --xxl:28px;   /* 보조 · 라벨 · 본문 · 로고 · 핵심 문장 · 큰 숫자 */
+    --w4:400; --w5:500; --w6:600;                                        /* 굵기는 세 가지 */
+    --lh:1.5; --tight:-.02em;                                            /* 줄 높이 하나, 큰 글자만 자간을 좁힌다 */
+    --r:10px; --rc:8px; --rs:6px; --gap:12px; --sec:24px; --h1:32px; --h2:26px;
   }
   *{box-sizing:border-box}
   html{scrollbar-color:var(--line2) var(--bg);scrollbar-width:thin}
   html,body{margin:0;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
-    -webkit-font-smoothing:antialiased}
+    font-size:var(--md);line-height:var(--lh);-webkit-font-smoothing:antialiased}
   .num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
   .wrap{max-width:1180px;margin:0 auto;padding:0 20px 40px}
   /* 스크롤해도 기간·보기 조작이 따라온다 */
@@ -36,7 +39,7 @@
   .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
   .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
   .tablewrap table{border:0;border-radius:0;min-width:640px}
-  .logo{display:flex;align-items:center;gap:8px;font-weight:600;letter-spacing:-.01em}
+  .logo{display:flex;align-items:center;gap:8px;font-size:var(--lg);font-weight:var(--w6)}
   .logo i{width:10px;height:10px;border-radius:2px;background:var(--green);box-shadow:0 0 12px var(--green)}
   .chip{font-size:var(--sm);color:var(--mute);border:1px solid var(--line2);border-radius:999px;padding:3px 10px}
   .chip.warn{color:var(--green);border-color:rgba(62,207,142,.35);background:var(--green-dim)}
@@ -60,21 +63,21 @@
   .stat{background:var(--panel);padding:14px 16px}
   .stat .k{font-size:var(--sm);color:var(--mute);display:flex;align-items:center;gap:6px}
   .stat .k b{width:14px;height:2px;border-radius:2px;display:inline-block}
-  .stat .v{font-size:clamp(19px,2.3vw,28px);font-weight:600;letter-spacing:-.02em;margin-top:6px;white-space:nowrap}
+  .stat .v{font-size:var(--xxl);font-weight:var(--w6);letter-spacing:var(--tight);line-height:1.2;margin-top:6px;white-space:nowrap}
   .stat .s{font-size:var(--sm);color:var(--dim);margin-top:2px}
   .up{color:var(--green)} .down{color:var(--red)}
   .stage{position:relative;border:1px solid var(--line);border-radius:var(--r);background:
     radial-gradient(900px 380px at 50% 105%,rgba(62,207,142,.07),transparent 70%),var(--panel);overflow:hidden}
   #scene{display:block;width:100%;height:500px;cursor:grab;touch-action:pan-y}
   #scene.drag{cursor:grabbing}
-  .hint{position:absolute;left:14px;top:12px;font-size:var(--sm);color:var(--dim);right:110px;line-height:1.5}
+  .hint{position:absolute;left:14px;top:12px;font-size:var(--sm);color:var(--dim);right:110px}
   .hint .touch{display:none} @media (hover:none){.hint .pc{display:none} .hint .touch{display:inline}}
-  .hint b{color:var(--text);font-weight:500}
+  .hint b{color:var(--text);font-size:var(--md);font-weight:var(--w5)}
   .reset{position:absolute;right:12px;top:10px;background:transparent;border:1px solid var(--line2);color:var(--mute);border-radius:var(--rc);font-size:var(--sm);height:var(--h2);padding:0 9px;cursor:pointer;font-family:inherit}
   .reset:hover{color:var(--text)}
   #tip,#mtip{position:absolute;pointer-events:none;background:rgba(10,10,10,.92);border:1px solid var(--line2);border-radius:var(--rc);padding:9px 11px;font-size:var(--sm);min-width:170px;display:none;backdrop-filter:blur(6px)}
   .tip .m{color:var(--mute);margin-bottom:6px}
-  .tip .r{display:flex;justify-content:space-between;gap:14px;line-height:1.7;white-space:nowrap}
+  .tip .r{display:flex;justify-content:space-between;gap:14px;white-space:nowrap}
   .tip .r>span:first-child{display:flex;align-items:center;gap:6px}
   .tip b{width:8px;height:8px;border-radius:50%;display:inline-block}
   .tip .a{color:var(--dim);margin-top:5px;font-size:var(--xs)}
@@ -82,17 +85,17 @@
   .brush .lab{display:flex;justify-content:space-between;font-size:var(--xs);color:var(--dim);margin-bottom:4px}
   #brush{display:block;width:100%;height:54px;touch-action:none;cursor:ew-resize}
   .stage{border-radius:var(--r) var(--r) 0 0}
-  h2{font-size:var(--md);font-weight:500;color:var(--text);margin:var(--sec) 0 8px}
-  h2 span,.hint span.sub{color:var(--dim);font-weight:400;margin-left:6px}
+  h2{font-size:var(--md);font-weight:var(--w5);color:var(--text);margin:var(--sec) 0 8px}
+  h2 span,.hint span.sub{color:var(--dim);font-size:var(--sm);font-weight:var(--w4);margin-left:6px}
   table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel);font-size:var(--md)}
   th,td{padding:10px 14px;text-align:right;border-bottom:1px solid var(--line)}
-  th{font-weight:500;color:var(--mute);font-size:var(--sm)}
+  th{font-weight:var(--w5);color:var(--mute);font-size:var(--sm)}
   th,td{white-space:nowrap}
   th:first-child,td:first-child{text-align:left}
   tr:last-child td{border-bottom:0}
   td.f{color:var(--mute)}
-  .lead{margin:6px 0 16px;font-size:clamp(17px,2vw,22px);line-height:1.5;letter-spacing:-.01em;color:var(--mute)}
-  .lead b{color:var(--text);font-weight:600} .lead b.up{color:var(--green)} .lead b.down{color:var(--red)}
+  .lead{margin:6px 0 16px;font-size:var(--xl);letter-spacing:var(--tight);color:var(--mute)}
+  .lead b{color:var(--text);font-weight:var(--w6)} .lead b.up{color:var(--green)} .lead b.down{color:var(--red)}
   .lead span{display:block;font-size:var(--sm);color:var(--dim);margin-top:4px;letter-spacing:0}
   body{word-break:keep-all;overflow-wrap:break-word}
   /* 지역 순위: 변동률 순으로 세운 막대. 누르면 차트에 넣거나 뺀다 */
@@ -116,9 +119,10 @@
   .rise{opacity:0;transform:translateY(10px)}
   .rise.in{opacity:1;transform:none;transition:opacity .4s ease,transform .4s cubic-bezier(.2,.7,.2,1)}
   @media (prefers-reduced-motion:reduce){button,.rank .bar b,.rise.in{transition:none} .rise{opacity:1;transform:none} button:active{transform:none}}
-  .note{font-size:var(--sm);color:var(--dim);margin-top:var(--gap);line-height:1.6}
+  .note{font-size:var(--sm);color:var(--dim);margin-top:var(--gap)}
   @media (max-width:980px){.duo{grid-template-columns:minmax(0,1fr)} .mapstage{min-height:0;height:min(480px,112vw)}}
-  @media (max-width:760px){.stats{grid-template-columns:repeat(2,1fr)} #scene{height:380px} .stat .v{font-size:clamp(17px,5vw,22px)} .stat{padding:12px 12px} .chip.kind{display:none} .wrap{padding:0 12px 32px} header{margin:0 -12px 12px;padding:10px 12px;gap:8px} header .sp{flex:0 0 100%;height:0;margin:-4px 0} header .seg{flex:1 1 auto} #modes{flex-basis:100%} header .seg button{flex:1;padding:0 4px;font-size:var(--sm)}
+  @media (max-width:1100px){.stat .v{font-size:var(--xl)}}
+  @media (max-width:760px){.stats{grid-template-columns:repeat(2,1fr)} #scene{height:380px} .lead{font-size:var(--lg)} .stat{padding:12px 12px} .chip.kind{display:none} .wrap{padding:0 12px 32px} header{margin:0 -12px 12px;padding:10px 12px;gap:8px} header .sp{flex:0 0 100%;height:0;margin:-4px 0} header .seg{flex:1 1 auto} #modes{flex-basis:100%} header .seg button{flex:1;padding:0 4px;font-size:var(--sm)}
     th:first-child,td:first-child{position:sticky;left:0;background:var(--panel);box-shadow:1px 0 0 var(--line)} th,td{padding:9px 12px}
     .rank{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important} .rank .w{display:none}}
 </style>
@@ -191,8 +195,10 @@
 <script src="map.js" onerror="void 0"></script>
 <script>
 // 캔버스도 CSS 변수의 색을 쓴다
-const TOKEN=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),GREEN=TOKEN("--green"),RED=TOKEN("--red");
-const SANS="-apple-system,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif",MONO="ui-monospace,Menlo,Consolas,monospace";
+const TOKEN=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),GREEN=TOKEN("--green"),RED=TOKEN("--red"),MUTE=TOKEN("--mute"),DIM=TOKEN("--dim"),BG=TOKEN("--bg");
+// 캔버스 글자는 네 가지뿐: 보조 숫자, 보조 글자, 강조 이름, 강조 숫자 (CSS의 --xs·--sm과 같은 크기)
+const SANS=getComputedStyle(document.body).fontFamily,MONO="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+const F={num:"11px "+MONO,txt:"11px "+SANS,name:"600 12px "+SANS,numB:"600 12px "+MONO};
 // data.js(scripts/fetch_rone.py가 만든 실제 R-ONE 지수)가 있으면 그것을 쓰고, 없으면 아래 가상 샘플을 쓴다.
 const REAL=(d=>d&&Array.isArray(d.months)&&d.months.length>=4&&d.regions?d:null)(window.APT_DATA);
 // ───────── 샘플 데이터 (가상) ─────────
@@ -417,7 +423,7 @@ function niceStep(span){const raw=span/5,p=Math.pow(10,Math.floor(Math.log10(raw
 function draw(){
   cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W,H);
   if(!cur)return;
-  cx.lineWidth=1;cx.font="11px ui-monospace,Menlo,Consolas,monospace";
+  cx.lineWidth=1;cx.font=F.num;
   // 바닥 격자
   cx.strokeStyle="rgba(255,255,255,.055)";
   for(let i=0;i<=8;i++){const z=-ZD+2*ZD*i/8;line(P(-XW,0,z),P(XW,0,z))}
@@ -429,7 +435,7 @@ function draw(){
     if(stepM===1||(stepM===6&&(mm===1||mm===7))||(stepM===12&&mm===1)||(stepM===24&&mm===1&&(+months[m].slice(0,4))%2===0)){
       const x=-XW+2*XW*(m-i0)/span;
       cx.strokeStyle="rgba(255,255,255,.055)";line(P(x,0,-ZD),P(x,0,ZD));
-      const p=P(x,0,-ZD-.06);cx.fillStyle="#6b6b6b";
+      const p=P(x,0,-ZD-.06);cx.fillStyle=MUTE;
       cx.fillText(stepM===1?months[m].slice(2):mm===1?months[m].slice(0,4):months[m].slice(2),p[0],p[1]+4);
     }
   }
@@ -441,7 +447,7 @@ function draw(){
     cx.strokeStyle=base?"rgba(62,207,142,.0)":"rgba(255,255,255,.06)";
     line(P(-XW,y,ZD),P(XW,y,ZD));
     cx.strokeStyle="rgba(255,255,255,.04)";line(P(-XW,y,-ZD),P(-XW,y,ZD));
-    const p=P(-XW,y,-ZD);cx.fillStyle=base?"rgba(62,207,142,.9)":"#6b6b6b";{const w=mode==="cum"?v-100:v,z=Math.abs(w)<1e-9;cx.fillText((w>0&&!z?"+":"")+(z?0:w).toFixed(st<1?1:0)+"%",p[0]-8,p[1])}
+    const p=P(-XW,y,-ZD);cx.fillStyle=base?"rgba(62,207,142,.9)":MUTE;{const w=mode==="cum"?v-100:v,z=Math.abs(w)<1e-9;cx.fillText((w>0&&!z?"+":"")+(z?0:w).toFixed(st<1?1:0)+"%",p[0]-8,p[1])}
   }
   // 기준선 100
   const y100=yOf(B());
@@ -482,8 +488,8 @@ function draw(){
   for(let i=1;i<labels.length;i++)labels[i].y=Math.max(labels[i].y,labels[i-1].y+16);
   for(const l of labels){
     cx.textAlign="left";cx.textBaseline="middle";
-    cx.font="600 12px -apple-system,'Segoe UI','Malgun Gothic',sans-serif";cx.fillStyle=l.s.color;
-    const NF=cx.font,PF="11px "+MONO,w=cx.measureText(l.s.name).width;
+    cx.font=F.name;cx.fillStyle=l.s.color;
+    const NF=cx.font,PF=F.num,w=cx.measureText(l.s.name).width;
     cx.font=PF;const x=Math.min(l.x,W-6-w-6-cx.measureText(pct(l.c)).width);   // 좁은 화면에서도 캔버스 안에 둔다
     cx.font=NF;cx.fillText(l.s.name,x,l.y);
     cx.font=PF;cx.fillStyle=l.c>=0?GREEN:RED;
@@ -491,7 +497,7 @@ function draw(){
   }
   // 재생 중: 지금 그려진 달
   if(reveal<1){
-    const p=P(xOf(kmax),YH,ZD);cx.textAlign="center";cx.textBaseline="bottom";cx.font="600 12px "+MONO;cx.fillStyle="rgba(62,207,142,.9)";
+    const p=P(xOf(kmax),YH,ZD);cx.textAlign="center";cx.textBaseline="bottom";cx.font=F.numB;cx.fillStyle="rgba(62,207,142,.9)";
     cx.fillText(months[Math.round(i0+(i1-i0)*kmax/(K-1))],p[0],p[1]-6);
     cx.strokeStyle="rgba(62,207,142,.18)";line(P(xOf(kmax),0,ZD),p);
   }
@@ -503,7 +509,7 @@ function draw(){
     SERIES.forEach((s,i)=>{
       const a=P(x,0,s.z),b=P(x,yOf(reb(s,m)),s.z);
       cx.strokeStyle="rgba(255,255,255,.22)";line(a,b);
-      cx.beginPath();cx.arc(b[0],b[1],4.5,0,7);cx.fillStyle="#0a0a0a";cx.fill();cx.strokeStyle=s.color;cx.lineWidth=2;cx.stroke();cx.lineWidth=1;
+      cx.beginPath();cx.arc(b[0],b[1],4.5,0,7);cx.fillStyle=BG;cx.fill();cx.strokeStyle=s.color;cx.lineWidth=2;cx.stroke();cx.lineWidth=1;
     });
     cx.setLineDash([2,4]);cx.strokeStyle="rgba(255,255,255,.3)";
     for(let i=1;i<SERIES.length;i++)line(P(x,yOf(reb(SERIES[i-1],m)),SERIES[i-1].z),P(x,yOf(reb(SERIES[i],m)),SERIES[i].z));
@@ -641,14 +647,14 @@ function drawLabels(){
   pills.sort((a,b)=>b.p[1]-a.p[1]);
   for(const o of pills){
     const r=o.r;o.v=r.s?pct(r.c):"";
-    mg.font="600 11px "+SANS;o.wn=mg.measureText(r.name).width;
-    mg.font="11px "+MONO;o.w=o.wn+(o.v?mg.measureText(o.v).width+6:0)+16;
+    mg.font=F.name;o.wn=mg.measureText(r.name).width;
+    mg.font=F.num;o.w=o.wn+(o.v?mg.measureText(o.v).width+6:0)+16;
     o.x=Math.max(4,Math.min(o.p[0]-o.w/2,MW-o.w-4));o.y=o.p[1]-18-H;
     while(pills.some(q=>q!==o&&q.w&&q.y!=null&&o.x<q.x+q.w+3&&q.x<o.x+o.w+3&&o.y<q.y+H+3&&q.y<o.y+H+3))o.y-=H+3;
   }
   // 나머지 이름은 넓은 시도부터 놓고, 이름표나 다른 이름과 겹치면 생략한다 (마우스를 올리면 보인다)
   const taken=pills.map(o=>({x:o.x,y:o.y,w:o.w,h:H})).concat(pills.map(o=>({x:o.p[0]-4,y:o.p[1]-4,w:8,h:8})));
-  mg.textAlign="center";mg.font="11px "+SANS;
+  mg.textAlign="center";mg.font=F.txt;
   for(const o of rest.sort((a,b)=>b.r.big.A-a.r.big.A)){
     const w=mg.measureText(o.r.name).width+4,b={x:o.p[0]-w/2,y:o.p[1]-7,w,h:14};
     if(taken.some(q=>b.x<q.x+q.w&&q.x<b.x+b.w&&b.y<q.y+q.h&&q.y<b.y+b.h))continue;
@@ -662,8 +668,8 @@ function drawLabels(){
     mg.fillStyle="#fff";mg.beginPath();mg.arc(o.p[0],o.p[1],2.2,0,7);mg.fill();
     mg.beginPath();mg.roundRect?mg.roundRect(x,y,w,H,6):mg.rect(x,y,w,H);
     mg.fillStyle="rgba(10,10,10,.9)";mg.fill();mg.strokeStyle=r===mhover?"rgba(255,255,255,.5)":"rgba(255,255,255,.16)";mg.stroke();
-    mg.textAlign="left";mg.font="600 11px "+SANS;mg.fillStyle="#fff";mg.fillText(r.name,x+8,y+H/2+.5);
-    if(v){mg.font="11px "+MONO;mg.fillStyle=r.c>=0?GREEN:RED;mg.fillText(v,x+8+wn+6,y+H/2+.5)}
+    mg.textAlign="left";mg.font=F.name;mg.fillStyle="#fff";mg.fillText(r.name,x+8,y+H/2+.5);
+    if(v){mg.font=F.num;mg.fillStyle=r.c>=0?GREEN:RED;mg.fillText(v,x+8+wn+6,y+H/2+.5)}
   }
 }
 function drawMap(){
@@ -813,7 +819,7 @@ function drawBrush(){
   bx.setTransform(DPR,0,0,DPR,0,0);bx.clearRect(0,0,w,h);
   const all=SERIES.flatMap(s=>s.raw),lo=Math.min(...all),hi=Math.max(...all);
   const X=i=>i/(N-1)*w,Y=v=>h-14-(v-lo)/(hi-lo)*(h-20);
-  bx.font="11px "+MONO;bx.fillStyle="#555";bx.textAlign="left";bx.textBaseline="bottom";
+  bx.font=F.num;bx.fillStyle=DIM;bx.textAlign="left";bx.textBaseline="bottom";
   months.forEach((m,i)=>{if(m.endsWith("-01")&&(+m.slice(0,4))%2===0){bx.fillRect(X(i),h-12,1,3);bx.fillText(m.slice(0,4),X(i)+3,h)}});
   if(minStart()){bx.fillStyle="rgba(0,0,0,.45)";bx.fillRect(0,0,X(minStart()),h-12)}   // 이 보기에서 고를 수 없는 앞부분
   bx.fillStyle="rgba(62,207,142,.10)";bx.fillRect(X(i0),0,X(i1)-X(i0),h-12);
