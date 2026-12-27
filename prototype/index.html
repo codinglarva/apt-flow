@@ -511,7 +511,7 @@ let viewTo=null,mapTo=null;
 function ease(get,set,to){let far=false;for(const k in to){const d=to[k]-get(k);if(Math.abs(d)>.002){set(k,get(k)+d*.2);far=true}else set(k,to[k])}return far}
 function stepView(){
   let busy=false;
-  if(viewTo){if(ease(k=>k==="yaw"?yaw:k==="pitch"?pitch:zoom,(k,v)=>{if(k==="yaw")yaw=v;else if(k==="pitch")pitch=v;else zoom=v},viewTo))busy=true;else{viewTo=null;auto=true}fitScene()}
+  if(viewTo){if(ease(k=>k==="yaw"?yaw:k==="pitch"?pitch:zoom,(k,v)=>{if(k==="yaw")yaw=v;else if(k==="pitch")pitch=v;else zoom=v},viewTo))busy=true;else{viewTo=null;auto=true;busy=true}fitScene()}   // 끝나면 한 프레임 더 그려 자동 흔들림을 잇는다
   if(mapTo){if(ease(k=>k==="yaw"?myaw:k==="elev"?melev:mzoom,(k,v)=>{if(k==="yaw")myaw=v;else if(k==="elev")melev=v;else mzoom=v},mapTo))busy=true;else mapTo=null}
   return busy;
 }
