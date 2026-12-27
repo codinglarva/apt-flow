@@ -699,7 +699,7 @@ mc.addEventListener("pointerup",e=>{
   if(r){mhover=r;mapTip(r,e.clientX-b.left,e.clientY-b.top);invalidate()}
 });
 mc.addEventListener("pointercancel",()=>{mdrag=null;mc.classList.remove("drag")});
-mc.addEventListener("pointerleave",()=>{if(!mdrag&&mhover){mhover=null;mapTip(null);invalidate()}});
+mc.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch"&&!mdrag&&mhover){mhover=null;mapTip(null);invalidate()}});
 mc.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();mzoom=Math.max(.7,Math.min(2.6,mzoom*(e.deltaY>0?.94:1.06)));invalidate()},{passive:false});
 document.querySelector(".zoom").onclick=e=>{const z=+(e.target.dataset.z||0);if(z){mzoom=Math.max(.7,Math.min(2.6,mzoom*(z>0?1.25:.8)));invalidate()}};
 document.getElementById("mreset").onclick=()=>{myaw=MDEF.yaw;melev=MDEF.elev;mzoom=MDEF.zoom;invalidate()};
