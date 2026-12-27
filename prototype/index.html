@@ -51,7 +51,7 @@
   .seg button.on{background:var(--green-dim);color:var(--green)}
   .regions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .tools{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin-bottom:var(--gap)}
-  .seg button:disabled{opacity:.35;cursor:default}
+  .seg[hidden]{display:none} .seg button:disabled{opacity:.35;cursor:default}
   #play{min-width:64px}
   .regions span{font-size:var(--sm);color:var(--dim);margin-right:4px}
   .regions button{display:flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--line2);color:var(--dim);border-radius:999px;height:var(--h2);padding:0 11px;font-size:var(--sm);cursor:pointer;font-family:inherit}
@@ -153,6 +153,7 @@
   </div>
 
   <div class="tools">
+    <div class="seg" id="scopes" hidden title="서울은 구, 경기는 시군 단위로 봅니다"></div>
     <div class="regions" id="regions"></div>
   </div>
 
@@ -241,7 +242,7 @@ const ALL=[
   {id:"gb",name:"경북",rgb:"135,145,165",raw:mix(0,2.4,4.1,-8),on:false},
   {id:"gn",name:"경남",rgb:"165,175,185",raw:mix(.03,2.6,4.9,-6),on:false},
   {id:"jj",name:"제주",rgb:"200,220,160",raw:mix(.15,5,2.2,3),on:false},
-  {id:"nat",name:"전국",rgb:"217,217,217",raw:RN,on:true},
+  {id:"nat",name:"전국",rgb:"217,217,217",raw:RN,on:true,agg:true},
 ];
 if(REAL){
   for(let i=ALL.length-1;i>=0;i--){const r=REAL.regions[ALL[i].name];if(Array.isArray(r)&&r.length===N)ALL[i].raw=r;else ALL.splice(i,1)}
@@ -249,7 +250,19 @@ if(REAL){
   document.getElementById("srcNote").textContent=`한국부동산원 R-ONE 월간 아파트 매매가격지수(통계표 ${REAL.table||"-"})입니다.`;
 }
 else if(window.APT_DATA)document.getElementById("srcBadge").textContent="data.js를 쓸 수 없어 샘플 데이터 표시 (4개월 이상 필요)";
-ALL.forEach(s=>s.color=`rgb(${s.rgb})`);
+// 더 들어가 보기: 서울은 구, 경기는 시군. 값은 그 시도의 흐름에 지역별 기울기와 굴곡을 더해 만든 가상의 값
+const SCOPES={kr:{name:"전국",all:ALL.slice()}};
+if(!REAL)for(const[k,name,pre,on,hot]of[["seoul","서울","s",["강남","노원","은평"],["강남","서초","송파","용산","성동","마포"]],["gg","경기","g",["성남","수원","평택"],["성남","과천","하남","용인","화성"]]]){
+  const top=ALL.find(s=>s.name===name),subs=(window.KR_SUB||{})[name];if(!top||!subs)continue;
+  let seed=name.charCodeAt(0);const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
+  const all=subs.map((d,i)=>{
+    const drift=(rnd()-.5)*.16+(hot.includes(d.n)?.1:0),amp=1+rnd()*2.5,ph=rnd()*6.28;
+    return{id:pre+i,name:d.n,rgb:ALL[i%17].rgb,on:on.includes(d.n),raw:top.raw.map((v,m)=>Math.round((v*(1+drift*(m/SN-.6))+Math.sin(m/15+ph)*amp)*100)/100)}});
+  all.push({id:pre+"all",name,rgb:"217,217,217",raw:top.raw,on:true,agg:true});
+  SCOPES[k]={name,all,geo:subs};
+}
+let scope="kr";
+for(const k in SCOPES)SCOPES[k].all.forEach(s=>s.color=`rgb(${s.rgb})`);
 let SERIES=[];
 function layout(){
   SERIES=ALL.filter(s=>s.on);
@@ -339,9 +352,9 @@ function updateUI(){
   document.querySelectorAll("#modes button").forEach(b=>b.classList.toggle("on",b.dataset.v===mode));
   // 고른 기간·지역을 주소에 남겨 다시 열어도 유지되게 한다
   // 끄는 동안 매번 쓰면 브라우저의 주소 변경 횟수 제한(Safari: 30초에 100번)에 걸리므로 멈춘 뒤 한 번만 쓴다
-  if(ready&&!STILL){clearTimeout(hashT);hashT=setTimeout(()=>{try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}${mode==="cum"?"":"&v="+mode}`)}catch(e){}},300)}
+  if(ready&&!STILL){clearTimeout(hashT);hashT=setTimeout(()=>{try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}${mode==="cum"?"":"&v="+mode}${scope==="kr"?"":"&s="+scope}`)}catch(e){}},300)}
 }
-// 지역 순위: 끝월 값으로 모든 시도를 줄 세운다 (0을 가운데 두고 오르면 오른쪽 초록, 내리면 왼쪽 빨강)
+// 지역 순위: 끝월 값으로 모든 지역을 줄 세운다 (0을 가운데 두고 오르면 오른쪽 초록, 내리면 왼쪽 빨강)
 function drawRank(){
   const rows=ALL.map(s=>({s,c:s.v[s.v.length-1]-B()})).sort((a,b)=>b.c-a.c),mx=Math.max(1e-9,...rows.map(x=>Math.abs(x.c)));
   const neg=rows.some(x=>x.c<0),pos=rows.some(x=>x.c>0),z=neg&&pos?50:neg?100:0,half=neg&&pos?50:100,el=document.getElementById("rank");
@@ -350,7 +363,7 @@ function drawRank(){
   const move=!STILL&&!calm&&el.children.length,old={};
   if(move)for(const b of el.children){const r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;old[b.dataset.id]={x:r.left,y:r.top,l:q.left,w:q.width}}
   let n=0;el.innerHTML=rows.map(x=>{const w=Math.abs(x.c)/mx*half,up=x.c>=0;
-    return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.name==="전국"?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.name==="전국"?'<span class="ref">평균</span>':""}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
+    return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.agg?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.agg?'<span class="ref">평균</span>':""}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
   // 순위가 바뀐 줄은 이전 자리에서 새 자리로 미끄러지고, 막대는 이전 길이에서 자란다
   if(move){
     const list=[...el.children].map(b=>{const o=old[b.dataset.id],r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;return{b,o,q,dx:o?o.x-r.left:0,dy:o?o.y-r.top:0,l:q.left,w:q.width}});
@@ -366,6 +379,7 @@ let hashT=0;
 const STILL=location.hash==="#still";let ready=false;
 function restore(){
   const q=new URLSearchParams(location.hash.slice(1)),r=(q.get("r")||"").split(".."),g=(q.get("g")||"").split(",");
+  if(SCOPES[q.get("s")])setScope(q.get("s"),true);
   if(ALL.some(s=>g.includes(s.id))){ALL.forEach(s=>s.on=g.includes(s.id));layout()}
   if(MODES[q.get("v")]&&(q.get("v")!=="yoy"||N>=16))mode=q.get("v");
   const a=months.indexOf(r[0]),b=months.indexOf(r[1]);
@@ -556,16 +570,16 @@ const mc=document.getElementById("map"),mg=mc.getContext("2d"),mtip=document.get
 let MW=0,MH=0,myaw=-.22,melev=.9,mzoom=1,mhover=null,mdrag=null;
 const MDEF={yaw:-.22,elev:.9,zoom:1},HMAX=.3;
 const INSIDE={서울:"경기",광주:"전남",대구:"경북"};   // 다른 시도에 둘러싸인 곳
-const MAP=(window.KR_MAP||[]).map(d=>{
+const mkMap=(data,all,inside)=>{const MAP=data.map(d=>{
   const rings=d.p.map(a=>{const n=a.length/2,x=new Float32Array(n),y=new Float32Array(n);let A=0;
     for(let i=0;i<n;i++){x[i]=a[2*i]/1000;y[i]=a[2*i+1]/1000}
     for(let i=0;i<n;i++){const j=(i+1)%n;A+=x[i]*y[j]-x[j]*y[i]}
     return{x,y,n,ccw:A>0,A:Math.abs(A)}});
   const big=rings.reduce((a,b)=>b.A>a.A?b:a);let cx=0,cy=0;
   for(let i=0;i<big.n;i++){cx+=big.x[i];cy+=big.y[i]}
-  return{name:d.n,rings,big,cx:cx/big.n,cy:cy/big.n,s:ALL.find(s=>s.name===d.n)||null,h:0,c:0,scr:[],wall:0};
+  return{name:d.n,rings,big,cx:cx/big.n,cy:cy/big.n,s:all.find(s=>s.name===d.n)||null,h:0,c:0,scr:[],wall:0};
 });
-MAP.forEach(r=>{r.host=MAP.find(o=>o.name===INSIDE[r.name])||null;if(r.host)r.host.guest=r});
+MAP.forEach(r=>{r.host=MAP.find(o=>o.name===inside[r.name])||null;if(r.host)r.host.guest=r});
 // 이름 자리: 경계(안쪽 시도 포함)에서 가장 먼 안쪽 점을 격자로 찾는다. 처음 한 번만 계산한다
 MAP.forEach(r=>{
   const gs=r.guest?[r.big,r.guest.big]:[r.big],b=r.big;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
@@ -582,6 +596,19 @@ MAP.forEach(r=>{
     if(c&&d>best){best=d;r.cx=x;r.cy=y}
   }
 });
+return MAP};
+SCOPES.kr.map=mkMap(window.KR_MAP||[],ALL,INSIDE);
+for(const k in SCOPES)if(k!=="kr")SCOPES[k].map=mkMap(SCOPES[k].geo,SCOPES[k].all,{});
+const MAP=SCOPES.kr.map.slice();
+// 보는 범위를 바꾼다: 지역 목록과 지도를 통째로 갈아 끼운다
+function setScope(k,quiet){
+  scope=k;const S=SCOPES[k];ALL.length=0;ALL.push(...S.all);MAP.length=0;MAP.push(...S.map);MAP.forEach(r=>r.h=0);layout();
+  document.querySelectorAll("#scopes button").forEach(b=>b.classList.toggle("on",b.dataset.s===k));
+  if(quiet)return;
+  mhover=null;mapTip(null);hover=null;tip.style.display="none";
+  to=target();cur=to;tw=1;reveal=0;goMap(MDEF);
+  drawRegions();updateUI();drawBrush();invalidate();
+}
 if(MAP.some(r=>!r.s))document.getElementById("noData").hidden=false;
 function MP(x,y,h){
   const c=Math.cos(myaw),s=Math.sin(myaw),x1=x*c-y*s,y1=x*s+y*c,sc=Math.min(MW/1.72,MH/2.2)*mzoom;
@@ -855,6 +882,11 @@ function toggleRegion(s){
   s.on=!s.on;layout();hover=null;tip.style.display="none";
   to=target();cur=to;tw=1;reveal=Math.min(reveal,.35);
   drawRegions();updateUI();drawBrush();invalidate();
+}
+if(Object.keys(SCOPES).length>1){
+  const sc=document.getElementById("scopes");sc.hidden=false;
+  sc.innerHTML=Object.keys(SCOPES).map(k=>`<button data-s="${k}" class="${k===scope?"on":""}">${SCOPES[k].name}</button>`).join("");
+  sc.onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.s!==scope)setScope(b.dataset.s)};
 }
 rg.onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
 drawRegions();

@@ -8,7 +8,8 @@
 
 - 전국·서울·경기 등 지역의 월별 지수를 시작월 100으로 맞춰 3D로 비교한다. 지역 버튼으로 비교 대상을 고른다.
 - 기간을 바꾸면 기간 전체 변동과 시작월이 함께 바뀐다.
-- 3D 지도에서 시도별 변동률을 높이와 밝기로 본다. 지역을 누르면 흐름 차트에 넣거나 뺀다. 경계는 `scripts/build_map.py`가 통계청 2013년 시도 경계([southkorea-maps](https://github.com/southkorea/southkorea-maps))를 단순화해 만든 `prototype/map.js`다.
+- 3D 지도에서 시도별 변동률을 높이와 밝기로 본다. 지역을 누르면 흐름 차트에 넣거나 뺀다. 경계는 `scripts/build_map.py`가 통계청 2013년 시도·시군구 경계([southkorea-maps](https://github.com/southkorea/southkorea-maps))를 단순화해 만든 `prototype/map.js`다.
+- 지역 위의 전국 · 서울 · 경기 버튼으로 서울은 구, 경기는 시군 단위까지 들어가 본다 (샘플 데이터일 때만).
 - 보기를 기간 전체 변동 · 1년 전보다 · 최고점보다로 바꿀 수 있고, 재생 버튼으로 시작월부터 흐름을 다시 그린다.
 - 아래 표에서 원지수와 계산식으로 변동률을 손계산해 확인할 수 있다.
 
