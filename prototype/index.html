@@ -323,7 +323,7 @@ function drawBrush(){
 let bdrag=null;
 bc.addEventListener("pointerdown",e=>{
   const r=bc.getBoundingClientRect(),i=(e.clientX-r.left)/r.width*(N-1);
-  const d0=Math.abs(i-i0),d1=Math.abs(i-i1),near=10/r.width*(N-1);
+  const d0=Math.abs(i-i0),d1=Math.abs(i-i1),near=Math.min(10,(i1-i0)/(N-1)*r.width/4)/r.width*(N-1); // 좁은 구간에서도 가운데(이동) 영역을 남긴다
   bdrag={mode:d0<near&&d0<=d1?"l":d1<near?"r":i>i0&&i<i1?"m":"new",i,a:i0,b:i1};
   if(bdrag.mode==="new"){const half=(i1-i0)/2;let a=Math.round(i-half);a=Math.max(0,Math.min(a,N-1-(i1-i0)));bdrag={mode:"m",i,a,b:a+(i1-i0)};setRange(bdrag.a,bdrag.b)}
   bc.setPointerCapture(e.pointerId);
