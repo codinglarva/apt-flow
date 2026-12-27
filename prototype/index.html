@@ -666,8 +666,13 @@ cv.addEventListener("pointermove",e=>{
   const tw_=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(mx>W/2?mx-16-tw_:mx+16,W-tw_-8))+"px";tip.style.top=Math.max(8,Math.min(my-70,H-tip.offsetHeight-8))+"px";
 });
 const end=()=>{dragging=null;cv.classList.remove("drag")};
-cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
-cv.addEventListener("pointerleave",()=>{if(!dragging){hover=null;tip.style.display="none";invalidate()}});
+// 터치는 손가락을 올려 둘 수 없으므로, 끌지 않고 톡 누르면 그 자리의 월별 값을 띄워 둔다
+cv.addEventListener("pointerup",e=>{
+  const d=dragging;end();
+  if(d&&e.pointerType==="touch"&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)cv.dispatchEvent(new PointerEvent("pointermove",{clientX:e.clientX,clientY:e.clientY,pointerType:"touch"}));
+});
+cv.addEventListener("pointercancel",end);
+cv.addEventListener("pointerleave",e=>{if(!dragging&&e.pointerType!=="touch"){hover=null;tip.style.display="none";invalidate()}});
 // 그냥 휠은 페이지 스크롤에 맡기고, Ctrl(또는 트랙패드 핀치)일 때만 확대한다
 cv.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();auto=false;zoom=Math.max(.65,Math.min(1.9,zoom*(e.deltaY>0?.94:1.06)));invalidate()},{passive:false});
 document.getElementById("reset").onclick=()=>{yaw=DEF.yaw;pitch=DEF.pitch;zoom=DEF.zoom;auto=true;invalidate()};
