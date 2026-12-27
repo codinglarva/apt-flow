@@ -359,7 +359,15 @@ function fitScene(){
     FS=Math.min(w/(b-a),h/(d-c));FX=pl+(w-(b-a)*FS)/2-a*FS;FY=pt+(h-(d-c)*FS)/2-c*FS;
     if(w/(b-a)<=h/(d-c)||YH<=1.1)break;
   }
-  yaw=y0;pitch=p0;zoom=z0;
+  yaw=y0;pitch=p0;
+  // 돌리거나 기울인 각도에서도 상자가 여백 밖으로 나가지 않게 줄이고 밀어 넣는다
+  const box=()=>{let a=1e9,b=-1e9,c=1e9,d=-1e9;
+    for(const x of[-XW,XW])for(const y of[0,YH])for(const zz of[-ZD,ZD]){const q=P(x,y,zz);a=Math.min(a,q[0]);b=Math.max(b,q[0]);c=Math.min(c,q[1]);d=Math.max(d,q[1])}
+    return[a,b,c,d]};
+  let q=box();const k=Math.min(1,w/(q[1]-q[0]),h/(q[3]-q[2]));
+  if(k<1){FX=W/2+(FX-W/2)*k;FY=H/2+(FY-H/2)*k;FS*=k;q=box()}
+  FX+=Math.max(0,pl-q[0])-Math.max(0,q[1]-(pl+w));FY+=Math.max(0,pt-q[2])-Math.max(0,q[3]-(pt+h));
+  zoom=z0;
 }
 const line=(a,b)=>{cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke()};
 const yOf=v=>(v-cur.lo)/(cur.hi-cur.lo)*YH;
@@ -702,7 +710,7 @@ pinch(cv,()=>zoom,z=>zoom=Math.max(.65,Math.min(1.9,z)),()=>{dragging=null;auto=
 cv.addEventListener("pointerdown",e=>{dragging={x:e.clientX,y:e.clientY,yaw,pitch};auto=false;cv.classList.add("drag");cv.setPointerCapture(e.pointerId);hover=null;tip.style.display="none";invalidate()});
 cv.addEventListener("pointermove",e=>{
   invalidate();
-  if(dragging){yaw=Math.max(-1.15,Math.min(1.15,dragging.yaw+(e.clientX-dragging.x)*.006));pitch=Math.max(.04,Math.min(1.1,dragging.pitch+(e.clientY-dragging.y)*.005));return}
+  if(dragging){yaw=Math.max(-1.15,Math.min(1.15,dragging.yaw+(e.clientX-dragging.x)*.006));pitch=Math.max(.04,Math.min(1.1,dragging.pitch+(e.clientY-dragging.y)*.005));fitScene();return}
   const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
   if(tw<1||reveal<1){hover=null;tip.style.display="none";return}
   let best=null,bd=1e9;
@@ -721,13 +729,13 @@ const end=()=>{dragging=null;cv.classList.remove("drag")};
 // 터치는 손가락을 올려 둘 수 없으므로, 끌지 않고 톡 누르면 그 자리의 월별 값을 띄워 둔다
 cv.addEventListener("pointerup",e=>{
   const d=dragging;end();
-  if(d&&e.pointerType==="touch"&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8){yaw=d.yaw;pitch=d.pitch;cv.dispatchEvent(new PointerEvent("pointermove",{clientX:d.x,clientY:d.y,pointerType:"touch"}))}   // 손가락이 살짝 밀렸어도 처음 누른 자리·각도로 찾는다
+  if(d&&e.pointerType==="touch"&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8){yaw=d.yaw;pitch=d.pitch;fitScene();cv.dispatchEvent(new PointerEvent("pointermove",{clientX:d.x,clientY:d.y,pointerType:"touch"}))}   // 손가락이 살짝 밀렸어도 처음 누른 자리·각도로 찾는다
 });
 cv.addEventListener("pointercancel",end);
 cv.addEventListener("pointerleave",e=>{if(!dragging&&e.pointerType!=="touch"){hover=null;tip.style.display="none";invalidate()}});
 // 그냥 휠은 페이지 스크롤에 맡기고, Ctrl(또는 트랙패드 핀치)일 때만 확대한다
 cv.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();auto=false;zoom=Math.max(.65,Math.min(1.9,zoom*(e.deltaY>0?.94:1.06)));invalidate()},{passive:false});
-document.getElementById("reset").onclick=()=>{yaw=DEF.yaw;pitch=DEF.pitch;zoom=DEF.zoom;auto=true;invalidate()};
+document.getElementById("reset").onclick=()=>{yaw=DEF.yaw;pitch=DEF.pitch;zoom=DEF.zoom;auto=true;fitScene();invalidate()};
 document.getElementById("presets").onclick=e=>{const y=e.target.dataset&&e.target.dataset.y;if(y==null)return;setRange(+y?Math.max(0,N-1-y*12):0,N-1)};
 // 보기 전환
 const modesEl=document.getElementById("modes");
