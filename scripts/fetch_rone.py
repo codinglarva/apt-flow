@@ -14,7 +14,8 @@ import argparse, hashlib, json, os, re, sys, time, urllib.parse, urllib.request
 from datetime import date
 
 BASE = "https://www.reb.or.kr/r-one/openapi/"
-REGIONS = ["서울", "경기", "인천", "세종", "부산", "대구", "전국"]
+REGIONS = ["서울", "경기", "인천", "세종", "부산", "대구", "전국"]  # 없으면 실패로 본다
+EXTRA = ["광주", "대전", "울산", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"]  # 지도용. 못 받으면 빼고 저장한다
 PAUSE = 5.0  # 호출 간격(초)
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
 
@@ -74,7 +75,7 @@ def pick_regions(items):
             continue
         full = i.get("ITM_FULLNM") or i.get("ITM_NM") or ""
         name = full.split(">")[-1].strip()
-        if name in REGIONS and (name not in best or len(full) < best[name][0]):
+        if name in REGIONS + EXTRA and (name not in best or len(full) < best[name][0]):
             best[name] = (len(full), i["ITM_ID"])
     return {k: v[1] for k, v in best.items()}
 
@@ -122,19 +123,44 @@ def collect(get, key, table=None):
     if missing:
         raise SystemExit(f"통계표 {table}에서 지역을 찾지 못함: {', '.join(missing)}")
     series = {}
-    for name in REGIONS:
+    for name in REGIONS + EXTRA:
+        core = name in REGIONS
+        if name not in regions:
+            print(f"{name}: 통계표에 없어 건너뜀", file=sys.stderr)
+            continue
         q = {"STATBL_ID": table, "DTACYCLE_CD": "MM", "CLS_ID": regions[name]}
         if item:
             q["ITM_ID"] = item["ITM_ID"]
         s = {}
-        for r in rows(get, key, "SttsApiTblData", **q):
+        try:
+            got = rows(get, key, "SttsApiTblData", **q)
+        except SystemExit as e:
+            if core:
+                raise
+            print(f"{name}: {e} (건너뜀)", file=sys.stderr)
+            continue
+        except OSError as e:
+            if core:
+                raise
+            print(f"{name}부터 접속이 끊겨 나머지 지역은 빼고 저장합니다. 시간을 두고 다시 실행하면 이어서 받습니다.", file=sys.stderr)
+            break
+        for r in got:
             t = re.sub(r"\D", "", str(r.get("WRTTIME_IDTFR_ID", "")))
             if len(t) == 6 and r.get("DTA_VAL") is not None:
                 s[f"{t[:4]}-{t[4:]}"] = r["DTA_VAL"]
         if not s:
-            raise SystemExit(f"{name}: 받은 값이 없습니다.")
+            if core:
+                raise SystemExit(f"{name}: 받은 값이 없습니다.")
+            print(f"{name}: 받은 값이 없어 건너뜀", file=sys.stderr)
+            continue
         series[name] = s
         print(f"{name}: {len(s)}개월 ({min(s)} ~ {max(s)})", file=sys.stderr)
+    # 지도용 지역은 필수 지역이 정한 기간을 줄이지 못한다. 그 기간을 다 채우지 못하면 뺀다
+    months, _ = build({r: series[r] for r in REGIONS})
+    for name in [r for r in series if r not in REGIONS]:
+        if any(series[name].get(m) is None for m in months):
+            print(f"{name}: {months[0]} ~ {months[-1]} 중 빈 달이 있어 뺌", file=sys.stderr)
+            del series[name]
     months, regs = build(series)
     return {
         "source": "한국부동산원 R-ONE",
