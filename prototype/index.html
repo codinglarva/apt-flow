@@ -198,8 +198,10 @@ function updateUI(){
   document.getElementById("verify").innerHTML=sorted.map(x=>`<tr><td>${x.s.name}</td><td class="num">${x.a.toFixed(2)}</td><td class="num">${x.b.toFixed(2)}</td><td class="num f">${x.b.toFixed(2)} ÷ ${x.a.toFixed(2)} − 1</td><td class="num ${x.c>=0?"up":"down"}">${pct(x.c)}</td><td class="num f">${x.s.raw[x.pk].toFixed(2)} (${months[x.pk]})</td><td class="num ${x.dd<0?"down":""}">${x.pk===i1?"고점":pct(x.dd)}</td></tr>`).join("");
   document.querySelectorAll("#presets button").forEach(b=>{const y=+b.dataset.y;b.classList.toggle("on",i1===N-1&&(y?i0===N-1-y*12:i0===0))});
   // 고른 기간·지역을 주소에 남겨 다시 열어도 유지되게 한다
-  if(ready&&!STILL)try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}`)}catch(e){}
+  // 끄는 동안 매번 쓰면 브라우저의 주소 변경 횟수 제한(Safari: 30초에 100번)에 걸리므로 멈춘 뒤 한 번만 쓴다
+  if(ready&&!STILL){clearTimeout(hashT);hashT=setTimeout(()=>{try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}`)}catch(e){}},300)}
 }
+let hashT=0;
 const STILL=location.hash==="#still";let ready=false;
 function restore(){
   const q=new URLSearchParams(location.hash.slice(1)),r=(q.get("r")||"").split(".."),g=(q.get("g")||"").split(",");
