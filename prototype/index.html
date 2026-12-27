@@ -102,7 +102,7 @@
 
   <h2>손계산 검증 · 누적 변동률 = 끝월 원지수 ÷ 기준월 원지수 − 1</h2>
   <table>
-    <thead><tr><th>지역</th><th>기준월 원지수</th><th>끝월 원지수</th><th>계산식</th><th>누적 변동률</th></tr></thead>
+    <thead><tr><th>지역</th><th>기준월 원지수</th><th>끝월 원지수</th><th>계산식</th><th>누적 변동률</th><th>기간 내 고점</th><th>고점 대비</th></tr></thead>
     <tbody id="verify"></tbody>
   </table>
   <div class="note" id="srcNote">이 화면의 숫자는 흐름을 보여주기 위해 만든 가상의 지수입니다. 실제 버전에서는 한국부동산원 R-ONE 월간 아파트 매매가격지수로 바꿉니다. 지수는 시세 흐름을 나타내는 값이며 개별 실거래 가격이 아닙니다.</div>
@@ -182,7 +182,9 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 function snapshot(){return{vals:cur.vals.map(v=>v.slice()),lo:cur.lo,hi:cur.hi}}
 
 function updateUI(){
-  const r=SERIES.map(s=>({s,a:s.raw[i0],b:s.raw[i1],c:(s.raw[i1]/s.raw[i0]-1)*100}));
+  const r=SERIES.map(s=>{
+    let pk=i0;for(let m=i0;m<=i1;m++)if(s.raw[m]>s.raw[pk])pk=m;   // 기간 내 고점
+    return {s,a:s.raw[i0],b:s.raw[i1],c:(s.raw[i1]/s.raw[i0]-1)*100,pk,dd:(s.raw[i1]/s.raw[pk]-1)*100}});
   const $=id=>document.getElementById(id);
   const sorted=[...r].sort((a,b)=>b.c-a.c),top=sorted[0],low=sorted[sorted.length-1];
   const card=(k,x,label)=>{$("k"+k).innerHTML=`<b style="background:${x.s.color}"></b>${label} · ${x.s.name}`;const e=$("v"+k);e.textContent=pct(x.c);e.className="v num "+(x.c>=0?"up":"down");$("s"+k).textContent=`100 → ${(100+x.c).toFixed(1)}`};
@@ -192,8 +194,17 @@ function updateUI(){
   document.getElementById("vBase").textContent=months[i0];
   document.getElementById("sBase").textContent=`~ ${months[i1]} · ${i1-i0}개월`;
   document.getElementById("rangeLab").textContent=`${months[i0]} ~ ${months[i1]}`;
-  document.getElementById("verify").innerHTML=sorted.map(x=>`<tr><td>${x.s.name}</td><td class="num">${x.a.toFixed(2)}</td><td class="num">${x.b.toFixed(2)}</td><td class="num f">${x.b.toFixed(2)} ÷ ${x.a.toFixed(2)} − 1</td><td class="num ${x.c>=0?"up":"down"}">${pct(x.c)}</td></tr>`).join("");
+  document.getElementById("verify").innerHTML=sorted.map(x=>`<tr><td>${x.s.name}</td><td class="num">${x.a.toFixed(2)}</td><td class="num">${x.b.toFixed(2)}</td><td class="num f">${x.b.toFixed(2)} ÷ ${x.a.toFixed(2)} − 1</td><td class="num ${x.c>=0?"up":"down"}">${pct(x.c)}</td><td class="num f">${x.s.raw[x.pk].toFixed(2)} (${months[x.pk]})</td><td class="num ${x.dd<0?"down":""}">${x.pk===i1?"고점":pct(x.dd)}</td></tr>`).join("");
   document.querySelectorAll("#presets button").forEach(b=>{const y=+b.dataset.y;b.classList.toggle("on",i1===N-1&&(y?i0===N-1-y*12:i0===0))});
+  // 고른 기간·지역을 주소에 남겨 다시 열어도 유지되게 한다
+  if(ready&&!STILL)try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}`)}catch(e){}
+}
+const STILL=location.hash==="#still";let ready=false;
+function restore(){
+  const q=new URLSearchParams(location.hash.slice(1)),r=(q.get("r")||"").split(".."),g=(q.get("g")||"").split(",");
+  if(ALL.some(s=>g.includes(s.id))){ALL.forEach(s=>s.on=g.includes(s.id));layout()}
+  const a=months.indexOf(r[0]),b=months.indexOf(r[1]);
+  if(a>=0&&b-a>=3){i0=a;i1=b}
 }
 
 // ───────── 3D 장면 (캔버스 2D + 직접 투영) ─────────
@@ -395,8 +406,9 @@ rg.onclick=e=>{
 };
 drawRegions();
 window.addEventListener("resize",resize);
+restore();drawRegions();ready=true;
 resize();to=target();cur=to;updateUI();drawBrush();
-if(location.hash==="#still"){reveal=1;auto=false}
+if(STILL){reveal=1;auto=false}
 requestAnimationFrame(frame);
 </script>
 </body>
