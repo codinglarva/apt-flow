@@ -11,19 +11,34 @@
     --green:#3ecf8e; --green-dim:rgba(62,207,142,.14); --white:#d9d9d9; --red:#ff6369;
   }
   *{box-sizing:border-box}
+  html{scrollbar-color:#2e2e2e var(--bg);scrollbar-width:thin}
   html,body{margin:0;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
     -webkit-font-smoothing:antialiased}
   .num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
-  .wrap{max-width:1180px;margin:0 auto;padding:20px 20px 40px}
-  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 40px}
+  /* 스크롤해도 기간·보기 조작이 따라온다 */
+  header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 -20px 14px;padding:12px 20px;position:sticky;top:0;z-index:20;background:rgba(10,10,10,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid transparent;transition:border-color .2s}
+  header.stuck{border-bottom-color:var(--line)}
+  .duo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px;align-items:stretch}
+  .mapstage{border-radius:10px!important;min-height:440px}
+  #map{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y}
+  #map.drag{cursor:grabbing} #map.pick{cursor:pointer}
+  .zoom{position:absolute;right:12px;bottom:10px;display:flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+  .zoom button{background:rgba(17,17,17,.8);border:0;color:var(--mute);width:28px;height:26px;font-size:15px;line-height:1;cursor:pointer;font-family:inherit}
+  .zoom button+button{border-left:1px solid var(--line2)}
+  .zoom button:hover{color:var(--text)}
+  .legend{position:absolute;left:14px;bottom:12px;font-size:11px;color:var(--dim);display:flex;gap:10px;align-items:center;flex-wrap:wrap;right:84px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+  .tablewrap table{border:0;border-radius:0;min-width:640px}
   .logo{display:flex;align-items:center;gap:8px;font-weight:600;letter-spacing:-.01em}
   .logo i{width:10px;height:10px;border-radius:2px;background:var(--green);box-shadow:0 0 12px var(--green)}
   .chip{font-size:12px;color:var(--mute);border:1px solid var(--line2);border-radius:999px;padding:3px 10px}
   .chip.warn{color:var(--green);border-color:rgba(62,207,142,.35);background:var(--green-dim)}
   .sp{flex:1}
   .seg{display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
-  .seg button{background:transparent;color:var(--mute);border:0;border-right:1px solid var(--line2);padding:7px 13px;font-size:13px;cursor:pointer;font-family:inherit}
+  .seg button{white-space:nowrap;background:transparent;color:var(--mute);border:0;border-right:1px solid var(--line2);padding:7px 13px;font-size:13px;cursor:pointer;font-family:inherit}
   .seg button:last-child{border-right:0}
   .seg button:hover{color:var(--text)}
   .seg button.on{background:var(--green-dim);color:var(--green)}
@@ -47,16 +62,18 @@
   .up{color:var(--green)} .down{color:var(--red)}
   .stage{position:relative;border:1px solid var(--line);border-radius:10px;background:
     radial-gradient(900px 380px at 50% 105%,rgba(62,207,142,.07),transparent 70%),var(--panel);overflow:hidden}
-  #scene{display:block;width:100%;height:500px;cursor:grab;touch-action:none}
+  #scene{display:block;width:100%;height:500px;cursor:grab;touch-action:pan-y}
   #scene.drag{cursor:grabbing}
-  .hint{position:absolute;left:14px;top:12px;font-size:12px;color:var(--dim)}
+  .hint{position:absolute;left:14px;top:12px;font-size:12px;color:var(--dim);right:110px;line-height:1.5}
+  .hint b{color:var(--text);font-weight:500}
   .reset{position:absolute;right:12px;top:10px;background:transparent;border:1px solid var(--line2);color:var(--mute);border-radius:6px;font-size:12px;padding:4px 9px;cursor:pointer;font-family:inherit}
   .reset:hover{color:var(--text)}
-  #tip{position:absolute;pointer-events:none;background:rgba(10,10,10,.92);border:1px solid var(--line2);border-radius:8px;padding:9px 11px;font-size:12px;min-width:170px;display:none;backdrop-filter:blur(6px)}
-  #tip .m{color:var(--mute);margin-bottom:6px}
-  #tip .r{display:flex;justify-content:space-between;gap:14px;line-height:1.7;white-space:nowrap}
-  #tip .r>span:first-child{display:flex;align-items:center;gap:6px}
-  #tip b{width:8px;height:8px;border-radius:50%;display:inline-block}
+  #tip,#mtip{position:absolute;pointer-events:none;background:rgba(10,10,10,.92);border:1px solid var(--line2);border-radius:8px;padding:9px 11px;font-size:12px;min-width:170px;display:none;backdrop-filter:blur(6px)}
+  .tip .m{color:var(--mute);margin-bottom:6px}
+  .tip .r{display:flex;justify-content:space-between;gap:14px;line-height:1.7;white-space:nowrap}
+  .tip .r>span:first-child{display:flex;align-items:center;gap:6px}
+  .tip b{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .tip .a{color:var(--dim);margin-top:5px;font-size:11px}
   .brush{border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;background:var(--panel);padding:8px 14px 10px;margin-top:-1px}
   .brush .lab{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-bottom:4px}
   #brush{display:block;width:100%;height:54px;touch-action:none;cursor:ew-resize}
@@ -65,23 +82,29 @@
   table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);font-size:13px}
   th,td{padding:10px 14px;text-align:right;border-bottom:1px solid var(--line)}
   th{font-weight:500;color:var(--mute);font-size:12px}
+  th,td{white-space:nowrap}
   th:first-child,td:first-child{text-align:left}
   tr:last-child td{border-bottom:0}
   td.f{color:var(--mute)}
   .note{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.6}
-  @media (max-width:760px){.stats{grid-template-columns:repeat(2,1fr)} #scene{height:380px} .stat .v{font-size:22px} .hint{right:110px}}
+  @media (max-width:980px){.duo{grid-template-columns:minmax(0,1fr)} .mapstage{min-height:0;height:min(480px,112vw)}}
+  @media (max-width:760px){.stats{grid-template-columns:repeat(2,1fr)} #scene{height:380px} .stat .v{font-size:22px} .chip.kind{display:none} .wrap{padding:0 12px 32px} header{margin:0 -12px 12px;padding:10px 12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} header::-webkit-scrollbar{display:none} header>*{flex-shrink:0} header .sp{display:none} .seg button{padding:6px 9px;font-size:12px}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="logo"><i></i>집값 흐름</div>
-    <span class="chip">아파트 매매가격지수 · 월간</span>
+    <span class="chip kind">아파트 매매가격지수 · 월간</span>
     <span class="chip warn" id="srcBadge">샘플 데이터 (실제 값 아님)</span>
     <div class="sp"></div>
+    <div class="seg" id="modes">
+      <button data-v="cum" class="on" title="기준월을 100으로 맞춘 누적 흐름">누적</button><button data-v="yoy" title="12개월 전 같은 달 대비 변동률">전년 동월 대비</button><button data-v="dd" title="선택 기간 안에서 그때까지의 최고점 대비 하락폭">고점 대비</button>
+    </div>
     <div class="seg" id="presets">
       <button data-y="1">1년</button><button data-y="3">3년</button><button data-y="5" class="on">5년</button><button data-y="10">10년</button><button data-y="0">전체</button>
     </div>
+    <div class="seg"><button id="play" title="기준월부터 흐름을 다시 재생">▶ 재생</button></div>
   </header>
 
   <div class="stats">
@@ -93,33 +116,42 @@
 
   <div class="tools">
     <div class="regions" id="regions"></div>
-    <div class="sp"></div>
-    <div class="seg sm" id="modes">
-      <button data-v="cum" class="on" title="기준월을 100으로 맞춘 누적 흐름">누적</button><button data-v="yoy" title="12개월 전 같은 달 대비 변동률">전년 동월 대비</button><button data-v="dd" title="선택 기간 안에서 그때까지의 최고점 대비 하락폭">고점 대비</button>
-    </div>
-    <div class="seg sm"><button id="play" title="기준월부터 흐름을 다시 재생">▶ 재생</button></div>
   </div>
+
+  <div class="duo">
+  <div class="stage mapstage">
+    <canvas id="map"></canvas>
+    <div class="hint"><b id="mapLab"></b><br>지역을 누르면 오른쪽 흐름 차트에 넣거나 뺍니다</div>
+    <button class="reset" id="mreset">시점 초기화</button>
+    <div class="legend"><span><i style="background:#3ecf8e"></i>많이 오를수록 높고 밝게</span><span><i style="background:#ff6369"></i>내린 지역</span><span id="noData" hidden><i style="background:#333"></i>자료 없음</span></div>
+    <div class="zoom"><button data-z="-1" aria-label="지도 축소">−</button><button data-z="1" aria-label="지도 확대">+</button></div>
+    <div id="mtip" class="tip"></div>
+  </div>
+  <div>
 
   <div class="stage" id="stage">
     <canvas id="scene"></canvas>
-    <div class="hint">드래그: 회전 · 휠: 확대 · 마우스를 올리면 월별 값 · 위 지역 버튼으로 비교 대상 선택</div>
+    <div class="hint">드래그: 회전 · Ctrl+휠: 확대 · 마우스를 올리면 월별 값</div>
     <button class="reset" id="reset">시점 초기화</button>
-    <div id="tip"></div>
+    <div id="tip" class="tip"></div>
   </div>
   <div class="brush">
     <div class="lab"><span>기간 선택 (양 끝을 끌어서 조절, 가운데를 끌어서 이동)</span><span class="num" id="rangeLab"></span></div>
     <canvas id="brush"></canvas>
   </div>
+  </div>
+  </div>
 
   <h2>손계산 검증 · 누적 변동률 = 끝월 원지수 ÷ 기준월 원지수 − 1</h2>
-  <table>
+  <div class="tablewrap"><table>
     <thead><tr><th>지역</th><th>기준월 원지수</th><th>끝월 원지수</th><th>계산식</th><th>누적 변동률</th><th>기간 내 고점</th><th>고점 대비</th></tr></thead>
     <tbody id="verify"></tbody>
-  </table>
+  </table></div>
   <div class="note" id="srcNote">이 화면의 숫자는 흐름을 보여주기 위해 만든 가상의 지수입니다. 실제 버전에서는 한국부동산원 R-ONE 월간 아파트 매매가격지수로 바꿉니다. 지수는 시세 흐름을 나타내는 값이며 개별 실거래 가격이 아닙니다.</div>
 </div>
 
 <script src="data.js" onerror="void 0"></script>
+<script src="map.js" onerror="void 0"></script>
 <script>
 // data.js(scripts/fetch_rone.py가 만든 실제 R-ONE 지수)가 있으면 그것을 쓰고, 없으면 아래 가상 샘플을 쓴다.
 const REAL=(d=>d&&Array.isArray(d.months)&&d.months.length>=4&&d.regions?d:null)(window.APT_DATA);
@@ -152,6 +184,17 @@ const ALL=[
   {id:"sj",name:"세종",rgb:"190,230,120",raw:mix(.2,6,.3,4),on:false},
   {id:"bs",name:"부산",rgb:"150,160,175",raw:mix(.05,2,4,-5),on:true},
   {id:"dg",name:"대구",rgb:"110,120,140",raw:mix(0,2.6,5.2,-9),on:false},
+  {id:"gj",name:"광주",rgb:"100,200,170",raw:mix(.1,2.4,3.1,-6),on:false},
+  {id:"dj",name:"대전",rgb:"170,215,150",raw:mix(.25,3.2,.9,1),on:false},
+  {id:"us",name:"울산",rgb:"125,175,160",raw:mix(.05,3,4.6,-7),on:false},
+  {id:"gw",name:"강원",rgb:"95,185,125",raw:mix(.1,2.8,1.7,2),on:false},
+  {id:"cb",name:"충북",rgb:"160,200,180",raw:mix(.1,2.2,2.9,0),on:false},
+  {id:"cn",name:"충남",rgb:"80,150,120",raw:mix(.08,2.6,3.6,-2),on:false},
+  {id:"jb",name:"전북",rgb:"140,150,130",raw:mix(.03,2,5.6,-1),on:false},
+  {id:"jn",name:"전남",rgb:"120,135,125",raw:mix(0,1.8,.2,-4),on:false},
+  {id:"gb",name:"경북",rgb:"135,145,165",raw:mix(0,2.4,4.1,-8),on:false},
+  {id:"gn",name:"경남",rgb:"165,175,185",raw:mix(.03,2.6,4.9,-6),on:false},
+  {id:"jj",name:"제주",rgb:"200,220,160",raw:mix(.15,5,2.2,3),on:false},
   {id:"nat",name:"전국",rgb:"217,217,217",raw:RN,on:true},
 ];
 if(REAL){
@@ -187,8 +230,11 @@ function monthly(s,a,b){
   return o;
 }
 const sample=v=>{const o=[],n=v.length-1;for(let k=0;k<K;k++){const p=n*k/(K-1),f=Math.floor(p),t=p-f;o.push(v[f]+(v[Math.min(f+1,n)]-v[f])*t)}return o};
+let mapUp=1,mapDown=1;                           // 지도 높이·색의 기준: 선택 기간 안의 최대 상승·하락
 function target(){
-  SERIES.forEach(s=>s.v=monthly(s,i0,i1));
+  ALL.forEach(s=>s.v=monthly(s,i0,i1));
+  mapUp=mapDown=1e-9;
+  for(const r of MAP)if(r.s)for(const x of r.s.v){const c=x-B();if(c>mapUp)mapUp=c;if(-c>mapDown)mapDown=-c}
   const vals=SERIES.map(s=>sample(s.v));
   let lo=Math.min(B(),...vals.flat()),hi=Math.max(B(),...vals.flat());
   const pad=Math.max((hi-lo)*.12,mode==="cum"?1.5:.5);lo-=pad;hi+=pad;
@@ -199,7 +245,7 @@ function setRange(a,b){
   if(a===i0&&b===i1&&cur)return;
   hover=null;tip.style.display="none";
   i0=a;i1=b;from=cur?snapshot():null;to=target();tw=from?0:1;if(!from)cur=to;
-  updateUI();drawBrush();
+  updateUI();drawBrush();invalidate();
 }
 const lerp=(a,b,t)=>a+(b-a)*t;
 function snapshot(){return{vals:cur.vals.map(v=>v.slice()),lo:cur.lo,hi:cur.hi}}
@@ -240,7 +286,7 @@ function restore(){
 const cv=document.getElementById("scene"),cx=cv.getContext("2d");
 let W=0,H=0,DPR=1;
 function fit(c){const r=c.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);c.width=r.width*DPR;c.height=r.height*DPR;return r}
-function resize(){const r=fit(cv);W=r.width;H=r.height;drawBrush()}
+function resize(){const r=fit(cv);W=r.width;H=r.height;const m=fit(mc);MW=m.width;MH=m.height;drawBrush();invalidate()}
 const XW=1.55,YH=1.1,ZD=.95;
 function P(x,y,z){
   y-=YH*.5;
@@ -357,19 +403,176 @@ function draw(){
   }
 }
 
+// 움직이는 것이 있을 때만, 화면에 보이는 캔버스만 그린다
+let raf=0;const vis={scene:true,map:true};
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function invalidate(){if(!raf&&!document.hidden)raf=requestAnimationFrame(frame)}
 function frame(){
-  if(tw<1){tw=Math.min(1,tw+.045);const e=1-Math.pow(1-tw,3);
+  raf=0;let busy=false;
+  if(tw<1){tw=Math.min(1,tw+.045);const e=1-Math.pow(1-tw,3);busy=true;
     cur={vals:to.vals.map((v,i)=>v.map((x,k)=>lerp(from.vals[i][k],x,e))),lo:lerp(from.lo,to.lo,e),hi:lerp(from.hi,to.hi,e)}}
-  if(reveal<1){reveal=Math.min(1,reveal+speed);if(reveal>=1){speed=.018;playBtn.textContent="▶ 재생"}}
-  if(auto)yaw=DEF.yaw+Math.sin(performance.now()/3800)*.09;
-  draw();requestAnimationFrame(frame);
+  if(reveal<1){reveal=Math.min(1,reveal+speed);busy=true;if(reveal>=1){speed=.018;playBtn.textContent="▶ 재생"}}
+  if(auto&&!calm&&vis.scene){yaw=DEF.yaw+Math.sin(performance.now()/3800)*.09;busy=true}
+  if(stepMap())busy=true;
+  if(vis.scene)draw();
+  if(vis.map)drawMap();
+  if(busy&&(vis.scene||vis.map))invalidate();
 }
+if("IntersectionObserver" in window){
+  const io=new IntersectionObserver(es=>{es.forEach(e=>vis[e.target.id]=e.isIntersecting);invalidate()});
+  io.observe(document.getElementById("scene"));io.observe(document.getElementById("map"));
+}
+document.addEventListener("visibilitychange",invalidate);
+addEventListener("scroll",()=>document.querySelector("header").classList.toggle("stuck",scrollY>4),{passive:true});
+
+// ───────── 3D 지도: 시도를 변동률만큼 세운다 ─────────
+const mc=document.getElementById("map"),mg=mc.getContext("2d"),mtip=document.getElementById("mtip");
+let MW=0,MH=0,myaw=-.22,melev=.9,mzoom=1,mhover=null,mdrag=null;
+const MDEF={yaw:-.22,elev:.9,zoom:1},HMAX=.42;
+const INSIDE={서울:"경기",광주:"전남",대구:"경북"};   // 다른 시도에 둘러싸인 곳
+const MAP=(window.KR_MAP||[]).map(d=>{
+  const rings=d.p.map(a=>{const n=a.length/2,x=new Float32Array(n),y=new Float32Array(n);let A=0;
+    for(let i=0;i<n;i++){x[i]=a[2*i]/1000;y[i]=a[2*i+1]/1000}
+    for(let i=0;i<n;i++){const j=(i+1)%n;A+=x[i]*y[j]-x[j]*y[i]}
+    return{x,y,n,ccw:A>0,A:Math.abs(A)}});
+  const big=rings.reduce((a,b)=>b.A>a.A?b:a);let cx=0,cy=0;
+  for(let i=0;i<big.n;i++){cx+=big.x[i];cy+=big.y[i]}
+  return{name:d.n,rings,big,cx:cx/big.n,cy:cy/big.n,s:ALL.find(s=>s.name===d.n)||null,h:0,c:0,scr:[]};
+});
+MAP.forEach(r=>{r.host=MAP.find(o=>o.name===INSIDE[r.name])||null;if(r.host)r.host.guest=r});
+// 이름 자리: 경계(안쪽 시도 포함)에서 가장 먼 안쪽 점을 격자로 찾는다. 처음 한 번만 계산한다
+MAP.forEach(r=>{
+  const gs=r.guest?[r.big,r.guest.big]:[r.big],b=r.big;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(let i=0;i<b.n;i++){x0=Math.min(x0,b.x[i]);x1=Math.max(x1,b.x[i]);y0=Math.min(y0,b.y[i]);y1=Math.max(y1,b.y[i])}
+  let best=-1;
+  for(let u=1;u<24;u++)for(let v=1;v<24;v++){
+    const x=x0+(x1-x0)*u/24,y=y0+(y1-y0)*v/24;let c=false,d=1e9;
+    for(const g of gs)for(let i=0,j=g.n-1;i<g.n;j=i++){
+      const ax=g.x[i],ay=g.y[i],bx=g.x[j],by=g.y[j];
+      if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)c=!c;
+      const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+      d=Math.min(d,Math.hypot(x-ax-t*dx,y-ay-t*dy));
+    }
+    if(c&&d>best){best=d;r.cx=x;r.cy=y}
+  }
+});
+if(MAP.some(r=>!r.s))document.getElementById("noData").hidden=false;
+function MP(x,y,h){
+  const c=Math.cos(myaw),s=Math.sin(myaw),x1=x*c-y*s,y1=x*s+y*c,sc=Math.min(MW/1.72,MH/2.2)*mzoom;
+  return[MW/2+x1*sc,MH*.56-(y1*Math.sin(melev)+h*Math.cos(melev))*sc,y1];
+}
+// 지금 지도가 보여주는 달: 재생 중이면 그려진 달, 차트에 마우스를 올렸으면 그 달, 아니면 끝월
+const mapMonth=()=>reveal<1?Math.round(i0+(i1-i0)*Math.max(1,Math.floor((K-1)*reveal))/(K-1)):hover!=null?hover:i1;
+function stepMap(){
+  let busy=false;const m=mapMonth();
+  for(const r of MAP){
+    r.c=r.s?r.s.v[m-i0]-B():0;
+    const t=r.s&&r.c>0?.02+HMAX*r.c/mapUp:.02,d=t-r.h;
+    if(Math.abs(d)>.0015){r.h+=d*.2;busy=true}else r.h=t;
+  }
+  return busy;
+}
+const mapFill=(r,k)=>{            // k: 밝기 배율 (윗면 1, 옆면은 더 어둡게)
+  if(!r.s)return `rgb(${34*k|0},${34*k|0},${34*k|0})`;
+  if(r.c>=0){const t=Math.min(1,r.c/mapUp);return `rgb(${(14+48*t)*k|0},${(44+163*t)*k|0},${(34+108*t)*k|0})`}
+  const t=Math.min(1,-r.c/mapDown);return `rgb(${(60+150*t)*k|0},${(28+40*t)*k|0},${(32+44*t)*k|0})`;
+};
+function ringPath(g,h){for(let i=0;i<g.n;i++){const p=MP(g.x[i],g.y[i],h);i?mg.lineTo(p[0],p[1]):mg.moveTo(p[0],p[1])}mg.closePath()}
+// 고리의 옆면. front=true면 카메라를 보는 면, false면 등진 면(움푹 들어간 곳의 안쪽 벽)
+function walls(r,g,h0,h1,front){
+  const c=Math.cos(myaw),s=Math.sin(myaw);
+  for(let i=0;i<g.n;i++){
+    const j=(i+1)%n_(g),dx=g.x[j]-g.x[i],dy=g.y[j]-g.y[i];
+    let nx=dy,ny=-dx;if(!g.ccw){nx=-nx;ny=-ny}          // 바깥쪽 법선
+    const ny1=nx*s+ny*c;if((ny1<0)!==front)continue;
+    const nx1=nx*c-ny*s,l=Math.hypot(nx,ny)||1,a=MP(g.x[i],g.y[i],h0),b=MP(g.x[j],g.y[j],h0),b2=MP(g.x[j],g.y[j],h1),a2=MP(g.x[i],g.y[i],h1);
+    mg.beginPath();mg.moveTo(a[0],a[1]);mg.lineTo(b[0],b[1]);mg.lineTo(b2[0],b2[1]);mg.lineTo(a2[0],a2[1]);mg.closePath();
+    mg.fillStyle=mg.strokeStyle=mapFill(r,front?.42+.2*(nx1/l):.3);mg.fill();mg.stroke();
+  }
+}
+const n_=g=>g.n;
+function drawTop(r){
+  mg.beginPath();r.rings.forEach(g=>ringPath(g,r.h));
+  if(r.guest)ringPath(r.guest.big,r.h);                 // 둘러싼 시도의 윗면은 안쪽 시도 자리를 비운다
+  mg.fillStyle=mapFill(r,1);mg.fill("evenodd");
+  const on=r.s&&r.s.on,hv=mhover===r;
+  mg.strokeStyle=hv?"#fff":on?r.s.color:"rgba(0,0,0,.55)";mg.lineWidth=hv||on?1.6:1;mg.stroke();mg.lineWidth=1;
+  r.scr=r.rings.map(g=>{const o=[];for(let i=0;i<g.n;i++)o.push(MP(g.x[i],g.y[i],r.h));return o});
+}
+function drawMap(){
+  mg.setTransform(DPR,0,0,DPR,0,0);mg.clearRect(0,0,MW,MH);
+  if(!MAP.length||!MW)return;
+  mg.lineJoin="round";mg.lineWidth=1;
+  const dep=r=>r.cx*Math.sin(myaw)+r.cy*Math.cos(myaw);
+  const order=MAP.filter(r=>!r.host).sort((a,b)=>dep(b)-dep(a));       // 먼 곳부터
+  for(const r of order){
+    r.rings.forEach(g=>walls(r,g,0,r.h,true));
+    drawTop(r);
+    const q=r.guest;if(!q)continue;
+    if(q.h>=r.h){walls(q,q.big,r.h,q.h,true);drawTop(q)}
+    else{                                                // 안쪽이 더 낮으면 구멍 안에 그린다
+      mg.save();mg.beginPath();ringPath(q.big,r.h);mg.clip();
+      drawTop(q);walls(r,q.big,q.h,r.h,false);
+      mg.restore();
+    }
+  }
+  // 이름과 변동률
+  mg.textAlign="center";mg.textBaseline="middle";mg.lineJoin="round";
+  for(const r of MAP){
+    const p=MP(r.cx,r.cy,r.h),show=r===mhover||(r.s&&r.s.on);
+    mg.font=(show?"600 ":"")+"11px -apple-system,'Segoe UI','Malgun Gothic',sans-serif";
+    mg.strokeStyle="rgba(0,0,0,.75)";mg.lineWidth=3;mg.strokeText(r.name,p[0],p[1]);
+    mg.fillStyle=show?"#fff":r.s?"rgba(255,255,255,.62)":"rgba(255,255,255,.3)";mg.fillText(r.name,p[0],p[1]);
+    if(show&&r.s){mg.font="10.5px ui-monospace,Menlo,Consolas,monospace";mg.strokeText(pct(r.c),p[0],p[1]+13);mg.fillStyle=r.c>=0?"#7df0b8":"#ff8f94";mg.fillText(pct(r.c),p[0],p[1]+13)}
+  }
+  mg.lineWidth=1;
+  const m=mapMonth(),lab=mode==="cum"?`${months[i0]} → ${months[m]} 누적 변동률`:mode==="yoy"?`${months[m]} 전년 동월 대비`:`${months[m]} 기간 내 고점 대비`,el=document.getElementById("mapLab");
+  if(el.textContent!==lab)el.textContent=lab;
+}
+function mapHit(x,y){
+  const inside=(pts)=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+  const hit=r=>r.scr.some(inside);
+  const g=MAP.find(r=>r.host&&hit(r));if(g)return g;
+  const dep=r=>r.cx*Math.sin(myaw)+r.cy*Math.cos(myaw);
+  return MAP.filter(r=>!r.host&&hit(r)).sort((a,b)=>dep(a)-dep(b))[0]||null;   // 겹치면 가까운 쪽
+}
+function mapTip(r,x,y){
+  if(!r){mtip.style.display="none";return}
+  const m=mapMonth();
+  mtip.innerHTML=`<div class="m">${r.name}</div>`+(r.s?`<div class="r"><span>${mode==="cum"?"누적 변동률":mode==="yoy"?"전년 동월 대비":"고점 대비"}</span><span class="num ${r.c>=0?"up":"down"}">${pct(r.c)}</span></div><div class="r"><span>원지수 ${months[m]}</span><span class="num">${r.s.raw[m].toFixed(2)}</span></div><div class="a">${r.s.on?"누르면 흐름 차트에서 뺍니다":"누르면 흐름 차트에 넣습니다"}</div>`:`<div class="a">이 지역은 받아온 자료가 없습니다</div>`);
+  mtip.style.display="block";
+  const w=mtip.offsetWidth;mtip.style.left=Math.max(8,Math.min(x>MW/2?x-14-w:x+14,MW-w-8))+"px";mtip.style.top=Math.max(8,Math.min(y-60,MH-mtip.offsetHeight-8))+"px";
+}
+mc.addEventListener("pointerdown",e=>{mdrag={x:e.clientX,y:e.clientY,yaw:myaw,elev:melev,moved:false};mc.setPointerCapture(e.pointerId)});
+mc.addEventListener("pointermove",e=>{
+  const b=mc.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
+  if(mdrag){
+    if(!mdrag.moved&&Math.hypot(e.clientX-mdrag.x,e.clientY-mdrag.y)<5)return;
+    mdrag.moved=true;mc.classList.add("drag");mhover=null;mapTip(null);
+    myaw=Math.max(-1.2,Math.min(1.2,mdrag.yaw+(e.clientX-mdrag.x)*.006));melev=Math.max(.45,Math.min(1.45,mdrag.elev+(e.clientY-mdrag.y)*.005));
+    invalidate();return;
+  }
+  const r=mapHit(x,y);if(r!==mhover){mhover=r;invalidate()}
+  mc.classList.toggle("pick",!!(r&&r.s));mapTip(r,x,y);
+});
+mc.addEventListener("pointerup",e=>{
+  const d=mdrag;mdrag=null;mc.classList.remove("drag");
+  if(!d||d.moved)return;
+  const b=mc.getBoundingClientRect(),r=mapHit(e.clientX-b.left,e.clientY-b.top);
+  if(r&&r.s){toggleRegion(r.s);mapTip(r,e.clientX-b.left,e.clientY-b.top)}
+});
+mc.addEventListener("pointercancel",()=>{mdrag=null;mc.classList.remove("drag")});
+mc.addEventListener("pointerleave",()=>{if(!mdrag&&mhover){mhover=null;mapTip(null);invalidate()}});
+mc.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();mzoom=Math.max(.7,Math.min(2.6,mzoom*(e.deltaY>0?.94:1.06)));invalidate()},{passive:false});
+document.querySelector(".zoom").onclick=e=>{const z=+(e.target.dataset.z||0);if(z){mzoom=Math.max(.7,Math.min(2.6,mzoom*(z>0?1.25:.8)));invalidate()}};
+document.getElementById("mreset").onclick=()=>{myaw=MDEF.yaw;melev=MDEF.elev;mzoom=MDEF.zoom;invalidate()};
 
 // ───────── 조작 ─────────
 const tip=document.getElementById("tip");
 let dragging=null;
-cv.addEventListener("pointerdown",e=>{dragging={x:e.clientX,y:e.clientY,yaw,pitch};auto=false;cv.classList.add("drag");cv.setPointerCapture(e.pointerId);hover=null;tip.style.display="none"});
+cv.addEventListener("pointerdown",e=>{dragging={x:e.clientX,y:e.clientY,yaw,pitch};auto=false;cv.classList.add("drag");cv.setPointerCapture(e.pointerId);hover=null;tip.style.display="none";invalidate()});
 cv.addEventListener("pointermove",e=>{
+  invalidate();
   if(dragging){yaw=Math.max(-1.15,Math.min(1.15,dragging.yaw+(e.clientX-dragging.x)*.006));pitch=Math.max(.04,Math.min(1.1,dragging.pitch+(e.clientY-dragging.y)*.005));return}
   const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
   if(tw<1||reveal<1){hover=null;tip.style.display="none";return}
@@ -387,9 +590,10 @@ cv.addEventListener("pointermove",e=>{
 });
 const end=()=>{dragging=null;cv.classList.remove("drag")};
 cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
-cv.addEventListener("pointerleave",()=>{if(!dragging){hover=null;tip.style.display="none"}});
-cv.addEventListener("wheel",e=>{e.preventDefault();auto=false;zoom=Math.max(.65,Math.min(1.9,zoom*(e.deltaY>0?.94:1.06)))},{passive:false});
-document.getElementById("reset").onclick=()=>{yaw=DEF.yaw;pitch=DEF.pitch;zoom=DEF.zoom;auto=true};
+cv.addEventListener("pointerleave",()=>{if(!dragging){hover=null;tip.style.display="none";invalidate()}});
+// 그냥 휠은 페이지 스크롤에 맡기고, Ctrl(또는 트랙패드 핀치)일 때만 확대한다
+cv.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();auto=false;zoom=Math.max(.65,Math.min(1.9,zoom*(e.deltaY>0?.94:1.06)));invalidate()},{passive:false});
+document.getElementById("reset").onclick=()=>{yaw=DEF.yaw;pitch=DEF.pitch;zoom=DEF.zoom;auto=true;invalidate()};
 document.getElementById("presets").onclick=e=>{const y=e.target.dataset&&e.target.dataset.y;if(y==null)return;setRange(+y?Math.max(0,N-1-y*12):0,N-1)};
 // 보기 전환
 const modesEl=document.getElementById("modes");
@@ -399,14 +603,14 @@ modesEl.onclick=e=>{
   mode=v;hover=null;tip.style.display="none";
   if(i0<minStart()){i0=minStart();i1=Math.max(i1,i0+3)}
   from=cur?snapshot():null;to=target();tw=from?0:1;if(!from)cur=to;
-  updateUI();drawBrush();
+  updateUI();drawBrush();invalidate();
 };
 // 재생: 기준월부터 선을 천천히 다시 그린다
 let speed=.018;
 const playBtn=document.getElementById("play");
 playBtn.onclick=()=>{
-  if(reveal<1){reveal=1;speed=.018;playBtn.textContent="▶ 재생";return}
-  hover=null;tip.style.display="none";reveal=0;speed=1/Math.max(180,Math.min(480,(i1-i0)*4));playBtn.textContent="■ 정지";
+  if(reveal<1){reveal=1;speed=.018;playBtn.textContent="▶ 재생";invalidate();return}
+  hover=null;tip.style.display="none";reveal=0;speed=1/Math.max(180,Math.min(480,(i1-i0)*4));playBtn.textContent="■ 정지";invalidate();
 };
 
 // ───────── 기간 브러시 ─────────
@@ -447,20 +651,19 @@ const rg=document.getElementById("regions");
 function drawRegions(){
   rg.innerHTML="<span>지역</span>"+ALL.map(s=>`<button data-id="${s.id}" class="${s.on?"on":""}"><i style="background:${s.color}"></i>${s.name}</button>`).join("");
 }
-rg.onclick=e=>{
-  const b=e.target.closest("button");if(!b)return;
-  const s=ALL.find(x=>x.id===b.dataset.id);
+function toggleRegion(s){
   if(s.on&&SERIES.length===1)return;          // 마지막 하나는 끌 수 없다
   s.on=!s.on;layout();hover=null;tip.style.display="none";
   to=target();cur=to;tw=1;reveal=Math.min(reveal,.35);
-  drawRegions();updateUI();drawBrush();
-};
+  drawRegions();updateUI();drawBrush();invalidate();
+}
+rg.onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
 drawRegions();
 window.addEventListener("resize",resize);
 restore();drawRegions();ready=true;
 resize();to=target();cur=to;updateUI();drawBrush();
 if(STILL){reveal=1;auto=false}
-requestAnimationFrame(frame);
+invalidate();
 </script>
 </body>
 </html>
