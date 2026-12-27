@@ -454,7 +454,7 @@ const MAP=(window.KR_MAP||[]).map(d=>{
     return{x,y,n,ccw:A>0,A:Math.abs(A)}});
   const big=rings.reduce((a,b)=>b.A>a.A?b:a);let cx=0,cy=0;
   for(let i=0;i<big.n;i++){cx+=big.x[i];cy+=big.y[i]}
-  return{name:d.n,rings,big,cx:cx/big.n,cy:cy/big.n,s:ALL.find(s=>s.name===d.n)||null,h:0,c:0,scr:[]};
+  return{name:d.n,rings,big,cx:cx/big.n,cy:cy/big.n,s:ALL.find(s=>s.name===d.n)||null,h:0,c:0,scr:[],wall:0};
 });
 MAP.forEach(r=>{r.host=MAP.find(o=>o.name===INSIDE[r.name])||null;if(r.host)r.host.guest=r});
 // 이름 자리: 경계(안쪽 시도 포함)에서 가장 먼 안쪽 점을 격자로 찾는다. 처음 한 번만 계산한다
@@ -518,6 +518,7 @@ function drawTop(r){
   if(hv||on){mg.save();mg.shadowColor=hv?"rgba(255,255,255,.85)":r.s.color;mg.shadowBlur=9*DPR;mg.strokeStyle=hv?"#fff":r.s.color;mg.lineWidth=1.5;mg.stroke();mg.restore()}
   else{mg.strokeStyle=mapFill(r,1.5);mg.lineWidth=.8;mg.stroke();mg.lineWidth=1}
   r.scr=r.rings.map(g=>{const o=[];for(let i=0;i<g.n;i++)o.push(MP(g.x[i],g.y[i],r.h));return o});
+  const h0=r.host?r.host.h:0;r.wall=r.h>h0?MP(0,0,h0)[1]-MP(0,0,r.h)[1]:0;   // 화면에서 옆면이 내려오는 길이(px)
 }
 function drawFloor(){
   for(let u=-12;u<=12;u++)for(let v=-12;v<=12;v++){
@@ -581,12 +582,16 @@ function drawMap(){
   const m=mapMonth(),lab=mode==="cum"?`${ym(months[i0])}부터 ${ym(months[m])}까지`:mode==="yoy"?`${ym(months[m])}, 1년 전보다`:`${ym(months[m])}, 기간 내 최고점보다`;
   set("mapLab",lab);set("lgLo",mapDown>1e-6?"−"+mapDown.toFixed(1)+"%":"0%");set("lgHi","+"+(mapUp>1e-6?mapUp:0).toFixed(1)+"%");
 }
+// 그린 순서의 반대로 찾는다. 옆면은 윗면을 아래로 민 자리이므로, 점을 위로 올려 가며 윗면에 닿는지 본다
 function mapHit(x,y){
-  const inside=(pts)=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
-  const hit=r=>r.scr.some(inside);
-  const g=MAP.find(r=>r.host&&hit(r));if(g)return g;
+  const inside=(pts,y)=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+  const hit=r=>{for(let t=0;;t+=2){const d=Math.min(t,r.wall);if(r.scr.some(q=>inside(q,y-d)))return true;if(t>=r.wall)return false}};
   const dep=r=>r.cx*Math.sin(myaw)+r.cy*Math.cos(myaw);
-  return MAP.filter(r=>!r.host&&hit(r)).sort((a,b)=>dep(a)-dep(b))[0]||null;   // 겹치면 가까운 쪽
+  for(const r of MAP.filter(r=>!r.host).sort((a,b)=>dep(a)-dep(b))){    // 가까운 쪽부터
+    if(r.guest&&hit(r.guest))return r.guest;
+    if(hit(r))return r;
+  }
+  return null;
 }
 function mapTip(r,x,y){
   if(!r){mtip.style.display="none";return}
