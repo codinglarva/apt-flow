@@ -99,7 +99,7 @@
   .lead span{display:block;font-size:var(--sm);color:var(--dim);margin-top:4px;letter-spacing:0}
   body{word-break:keep-all;overflow-wrap:break-word}
   /* 지역 순위: 변동률 순으로 세운 막대. 누르면 차트에 넣거나 뺀다 */
-  .rank{display:grid;grid-auto-flow:column;gap:0 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:6px}
+  .rank[hidden],h2[hidden]{display:none} .rank{display:grid;grid-auto-flow:column;gap:0 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:6px}
   .rank button{display:grid;grid-template-columns:20px 8px 52px minmax(40px,1fr) 62px auto;align-items:center;gap:8px;background:transparent;border:0;border-radius:var(--rs);color:var(--mute);font:inherit;font-size:var(--md);padding:6px 8px;cursor:pointer;text-align:left;min-width:0}
   .rank button:hover{background:var(--raise);color:var(--text)}
   .rank button.on{color:var(--text)}
@@ -153,6 +153,7 @@
   </div>
 
   <div class="tools">
+    <div class="seg" id="metrics" hidden title="전세가율 = 전세가 ÷ 매매가"></div>
     <div class="seg" id="scopes" hidden title="서울은 구, 경기는 시군 단위로 봅니다"></div>
     <div class="regions" id="regions"></div>
   </div>
@@ -184,9 +185,12 @@
   <h2 id="rankH">지역 순위</h2>
   <div class="rank" id="rank"></div>
 
-  <h2>계산 근거<span>변동률 = 끝월 지수 ÷ 시작월 지수 − 1 · 금액 = 10억 × 끝월 ÷ 시작월</span></h2>
+  <h2 id="recovH">최고점 회복률</h2>
+  <div class="rank" id="recov"></div>
+
+  <h2>계산 근거<span id="howH">변동률 = 끝월 지수 ÷ 시작월 지수 − 1 · 금액 = 10억 × 끝월 ÷ 시작월</span></h2>
   <div class="tablewrap"><table>
-    <thead><tr><th>지역</th><th>시작월 지수</th><th>끝월 지수</th><th>계산식</th><th>기간 전체 변동</th><th>기간 내 최고점</th><th>최고점보다</th></tr></thead>
+    <thead><tr><th>지역</th><th id="thA">시작월 지수</th><th id="thB">끝월 지수</th><th>계산식</th><th>기간 전체 변동</th><th>기간 내 최고점</th><th>최고점보다</th></tr></thead>
     <tbody id="verify"></tbody>
   </table></div>
   <div class="note" id="srcNote">화면의 숫자는 흐름을 보여주려고 만든 가상의 지수입니다. 실제 버전은 한국부동산원 R-ONE 월간 아파트 매매가격지수를 씁니다.</div>
@@ -263,6 +267,19 @@ if(!REAL)for(const[k,name,pre,on,hot]of[["seoul","서울","s",["강남","노원"
 }
 let scope="kr";
 for(const k in SCOPES)SCOPES[k].all.forEach(s=>s.color=`rgb(${s.rgb})`);
+// 지표: 매매 · 전세 · 전세가율. 전세와 전세가율은 매매 샘플에서 만든 가상의 값이라 실제 데이터가 있으면 매매만 쓴다
+let metric="sale";
+const METRICS={sale:{name:"매매",kind:"아파트 매매가격지수"}};
+if(!REAL){
+  METRICS.rent={name:"전세",kind:"아파트 전세가격지수"};METRICS.ratio={name:"전세가율",kind:"아파트 전세가율",lvl:true};
+  let k=0;for(const key in SCOPES)for(const s of SCOPES[key].all){
+    const a=s.raw,ph=(k++)*1.7,rent=a.map((v,m)=>Math.round((100+(a[Math.max(0,m-8)]-100)*.55+Math.sin(m/21+ph)*1.5)*100)/100);   // 전세는 매매보다 늦고 완만하게
+    const base=110-a[SN-1]*.5;                                                                                                   // 많이 오른 곳일수록 전세가율이 낮다
+    s.data={sale:a,rent,ratio:a.map((v,m)=>Math.round(base*(rent[m]/rent[SN-1])/(v/a[SN-1])*100)/100)};
+  }
+}
+const LVL=()=>!!METRICS[metric].lvl;                 // 지수가 아니라 % 수준 값. 변화는 나누지 않고 뺀다(%p)
+const chg=(a,b)=>LVL()?b-a:(b/a-1)*100;
 let SERIES=[];
 function layout(){
   SERIES=ALL.filter(s=>s.on);
@@ -277,7 +294,7 @@ let cur=null,from=null,to=null,tw=1,reveal=0;
 let yaw=-.4,pitch=.3,zoom=1,auto=true,hover=null;
 const DEF={yaw:-.4,pitch:.3,zoom:1};
 
-const pct=v=>(v>=0?"+":"")+v.toFixed(2)+"%";
+const pct=v=>(v>=0?"+":"")+v.toFixed(2)+(LVL()?"%p":"%");
 // 지수 대신 사람이 읽기 쉬운 말로: "2021년 11월", "5년", "10억이던 집 → 11억 500만원"
 const BASE=10;                                   // 환산 기준 금액(억 원)
 // 패널 제목 옆에 붙는 기간 표시 (지도·순위 공통)
@@ -295,7 +312,7 @@ const B=()=>MODES[mode].base;
 const minStart=()=>mode==="yoy"?12:0;          // 전년 동월 대비는 12개월 전 값이 있어야 한다
 function monthly(s,a,b){
   const o=[],r=s.raw;let pk=-Infinity;
-  for(let m=a;m<=b;m++){pk=Math.max(pk,r[m]);o.push(mode==="cum"?r[m]/r[a]*100:mode==="yoy"?(r[m]/r[m-12]-1)*100:(r[m]/pk-1)*100)}
+  for(let m=a;m<=b;m++){pk=Math.max(pk,r[m]);o.push(mode==="cum"?(LVL()?100+r[m]-r[a]:r[m]/r[a]*100):mode==="yoy"?chg(r[m-12],r[m]):chg(pk,r[m]))}
   return o;
 }
 const sample=v=>{const o=[],n=v.length-1;for(let k=0;k<K;k++){const p=n*k/(K-1),f=Math.floor(p),t=p-f;o.push(v[f]+(v[Math.min(f+1,n)]-v[f])*t)}return o};
@@ -333,26 +350,31 @@ function roll(el,v,fmt){
 function updateUI(){
   const r=SERIES.map(s=>{
     let pk=i0;for(let m=i0;m<=i1;m++)if(s.raw[m]>s.raw[pk])pk=m;   // 기간 내 고점
-    return {s,a:s.raw[i0],b:s.raw[i1],c:(s.raw[i1]/s.raw[i0]-1)*100,pk,dd:(s.raw[i1]/s.raw[pk]-1)*100}});
+    return {s,a:s.raw[i0],b:s.raw[i1],c:chg(s.raw[i0],s.raw[i1]),pk,dd:chg(s.raw[pk],s.raw[i1])}});
   const $=id=>document.getElementById(id);
   const sorted=[...r].sort((a,b)=>b.c-a.c),top=sorted[0],low=sorted[sorted.length-1];
-  const card=(k,x,label)=>{$("k"+k).innerHTML=`<b style="background:${x.s.color}"></b>${label} · ${x.s.name}`;const e=$("v"+k);roll(e,x.c,pct);e.className="v num "+(x.c>=0?"up":"down");$("s"+k).textContent=`${BASE}억 기준 ${x.c<0?"−":"+"}${won(Math.abs(BASE*x.c/100))}`};
+  const card=(k,x,label)=>{$("k"+k).innerHTML=`<b style="background:${x.s.color}"></b>${label} · ${x.s.name}`;const e=$("v"+k);roll(e,x.c,pct);e.className="v num "+(x.c>=0?"up":"down");$("s"+k).textContent=LVL()?`${x.a.toFixed(1)}% → ${x.b.toFixed(1)}%`:`${BASE}억 기준 ${x.c<0?"−":"+"}${won(Math.abs(BASE*x.c/100))}`};
   card("Top",top,top.c<0?"가장 덜 내린 지역":"가장 많이 오른 지역");card("Low",low,r.length>1?(low.c<0?"가장 많이 내린 지역":"가장 덜 오른 지역"):"선택한 지역");
   const g=top.c-low.c,ge=$("vGap");$("kGap").textContent=r.length>1?`${top.s.name} · ${low.s.name} 차이`:"지역 간 차이";
   if(r.length>1)roll(ge,g,v=>v.toFixed(2)+"%p");else{ge._v=null;ge._t=0;ge.textContent="–"}ge.className="v num "+(r.length>1?"up":"");
-  $("sGap").textContent=r.length>1?`${BASE}억 기준 ${won(BASE*g/100)}`:"지역을 둘 이상 고르면 보입니다";
+  $("sGap").textContent=r.length>1?(LVL()?"전세가율 변화의 차이":`${BASE}억 기준 ${won(BASE*g/100)}`):"지역을 둘 이상 고르면 보입니다";
   const span=dur(i1-i0),lead=x=>`${x.s.name} <b class="${x.c>=0?"up":"down"}">${won(BASE*(1+x.c/100))}</b>`;
-  $("lead").innerHTML=`${span} 전(${ym(months[i0])}) <b>${BASE}억</b>이던 아파트라면 ${ym(months[i1])}에는 ${lead(top)}${r.length>1?" · "+lead(low):""}<span>지수로 환산한 값이며 개별 집값과는 다를 수 있습니다</span>`;
-  drawRank();
+  const lv=x=>`${x.s.name} <b>${x.a.toFixed(1)}%</b> → <b class="${x.c>=0?"up":"down"}">${x.b.toFixed(1)}%</b>`;
+  if(LVL())$("lead").innerHTML=`${span} 전(${ym(months[i0])})부터 ${ym(months[i1])}까지 전세가율은 ${lv(top)}${r.length>1?" · "+lv(low):""}<span>전세가율 = 전세가 ÷ 매매가. 높을수록 매매가와 전세가의 차이가 작습니다</span>`;
+  else  $("lead").innerHTML=`${span} 전(${ym(months[i0])}) ${metric==="rent"?"전세 ":""}<b>${BASE}억</b>이던 ${metric==="rent"?"집이":"아파트"}라면 ${ym(months[i1])}에는 ${lead(top)}${r.length>1?" · "+lead(low):""}<span>지수로 환산한 값이며 개별 집값과는 다를 수 있습니다</span>`;
+  drawRank();drawRecov();
+  $("howH").textContent=LVL()?"변화(%p) = 끝월 전세가율 − 시작월 전세가율":`변동률 = 끝월 지수 ÷ 시작월 지수 − 1 · 금액 = ${BASE}억 × 끝월 ÷ 시작월`;
+  $("thA").textContent="시작월 "+(LVL()?"전세가율":"지수");$("thB").textContent="끝월 "+(LVL()?"전세가율":"지수");
+  document.querySelector(".chip.kind").textContent=METRICS[metric].kind+" · 월간";
   $("vBase").textContent=ym(months[i0]);
   $("sBase").textContent=`~ ${ym(months[i1])} · ${span}`;
   document.getElementById("rangeLab").textContent=`${months[i0]} ~ ${months[i1]}`;
-  document.getElementById("verify").innerHTML=sorted.map(x=>`<tr><td>${x.s.name}</td><td class="num">${x.a.toFixed(2)}</td><td class="num">${x.b.toFixed(2)}</td><td class="num f">${x.b.toFixed(2)} ÷ ${x.a.toFixed(2)} − 1</td><td class="num ${x.c>=0?"up":"down"}">${pct(x.c)}</td><td class="num f">${x.s.raw[x.pk].toFixed(2)} (${months[x.pk]})</td><td class="num ${x.dd<0?"down":""}">${x.pk===i1?"최고점":pct(x.dd)}</td></tr>`).join("");
+  document.getElementById("verify").innerHTML=sorted.map(x=>`<tr><td>${x.s.name}</td><td class="num">${x.a.toFixed(2)}</td><td class="num">${x.b.toFixed(2)}</td><td class="num f">${x.b.toFixed(2)} ${LVL()?"−":"÷"} ${x.a.toFixed(2)}${LVL()?"":" − 1"}</td><td class="num ${x.c>=0?"up":"down"}">${pct(x.c)}</td><td class="num f">${x.s.raw[x.pk].toFixed(2)} (${months[x.pk]})</td><td class="num ${x.dd<0?"down":""}">${x.pk===i1?"최고점":pct(x.dd)}</td></tr>`).join("");
   document.querySelectorAll("#presets button").forEach(b=>{const y=+b.dataset.y;b.classList.toggle("on",i1===N-1&&i0===Math.max(minStart(),y?N-1-y*12:0))});
   document.querySelectorAll("#modes button").forEach(b=>b.classList.toggle("on",b.dataset.v===mode));
   // 고른 기간·지역을 주소에 남겨 다시 열어도 유지되게 한다
   // 끄는 동안 매번 쓰면 브라우저의 주소 변경 횟수 제한(Safari: 30초에 100번)에 걸리므로 멈춘 뒤 한 번만 쓴다
-  if(ready&&!STILL){clearTimeout(hashT);hashT=setTimeout(()=>{try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}${mode==="cum"?"":"&v="+mode}${scope==="kr"?"":"&s="+scope}`)}catch(e){}},300)}
+  if(ready&&!STILL){clearTimeout(hashT);hashT=setTimeout(()=>{try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}${mode==="cum"?"":"&v="+mode}${scope==="kr"?"":"&s="+scope}${metric==="sale"?"":"&m="+metric}`)}catch(e){}},300)}
 }
 // 지역 순위: 끝월 값으로 모든 지역을 줄 세운다 (0을 가운데 두고 오르면 오른쪽 초록, 내리면 왼쪽 빨강)
 function drawRank(){
@@ -363,7 +385,7 @@ function drawRank(){
   const move=!STILL&&!calm&&el.children.length,old={};
   if(move)for(const b of el.children){const r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;old[b.dataset.id]={x:r.left,y:r.top,l:q.left,w:q.width}}
   let n=0;el.innerHTML=rows.map(x=>{const w=Math.abs(x.c)/mx*half,up=x.c>=0;
-    return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.agg?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.agg?'<span class="ref">평균</span>':""}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
+    return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.agg?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.agg?'<span class="ref">평균</span>':""}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${LVL()?"지금 "+x.s.raw[i1].toFixed(1)+"%":mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
   // 순위가 바뀐 줄은 이전 자리에서 새 자리로 미끄러지고, 막대는 이전 길이에서 자란다
   if(move){
     const list=[...el.children].map(b=>{const o=old[b.dataset.id],r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;return{b,o,q,dx:o?o.x-r.left:0,dy:o?o.y-r.top:0,l:q.left,w:q.width}});
@@ -372,7 +394,16 @@ function drawRank(){
     for(const t of list)if(t.o){t.b.style.transition="transform .45s cubic-bezier(.2,.7,.2,1),color .15s,background-color .15s";t.b.style.transform="";t.q.transition="";t.q.left=t.l;t.q.width=t.w}
   }
 }
-document.getElementById("rank").onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
+// 최고점 회복률: 자료가 시작된 뒤 끝월까지의 최고점을 100으로 보고 끝월 값이 몇 %인지 줄 세운다
+function drawRecov(){
+  const el=document.getElementById("recov"),h=document.getElementById("recovH");el.hidden=h.hidden=LVL();if(LVL())return;
+  const rows=ALL.map(s=>{let pk=0;for(let m=0;m<=i1;m++)if(s.raw[m]>s.raw[pk])pk=m;return{s,pk,v:s.raw[i1]/s.raw[pk]*100}}).sort((a,b)=>b.v-a.v);
+  const lo=Math.min(90,Math.floor(rows[rows.length-1].v/5)*5);
+  h.innerHTML=`최고점 회복률<span>${ym(months[i1])} 값 ÷ 그때까지의 최고점 · 100%면 지금이 최고점</span>`;
+  el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
+  let n=0;el.innerHTML=rows.map(x=>`<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.agg?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.agg?'<span class="ref">평균</span>':""}</span><span class="bar"><b style="left:0;width:${(x.v-lo)/(100-lo)*100}%;background:${x.pk===i1?"var(--green)":"var(--white)"}"></b></span><span class="p num ${x.pk===i1?"up":""}">${x.v.toFixed(1)}%</span><span class="w num">${x.pk===i1?"지금이 최고점":"최고점 "+ym(months[x.pk])}</span></button>`).join("");
+}
+document.getElementById("recov").onclick=document.getElementById("rank").onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
 // 좁은 화면에서는 로고 줄은 흘려보내고 보기·기간·재생 줄만 위에 붙인다
 function stickTop(){const h=document.querySelector("header"),m=document.getElementById("modes");h.style.top=matchMedia("(max-width:760px)").matches?-(m.getBoundingClientRect().top-h.getBoundingClientRect().top-8)+"px":""}
 let hashT=0;
@@ -380,6 +411,7 @@ const STILL=location.hash==="#still";let ready=false;
 function restore(){
   const q=new URLSearchParams(location.hash.slice(1)),r=(q.get("r")||"").split(".."),g=(q.get("g")||"").split(",");
   if(SCOPES[q.get("s")])setScope(q.get("s"),true);
+  if(METRICS[q.get("m")]&&q.get("m")!=="sale")setMetric(q.get("m"),true);
   if(ALL.some(s=>g.includes(s.id))){ALL.forEach(s=>s.on=g.includes(s.id));layout()}
   if(MODES[q.get("v")]&&(q.get("v")!=="yoy"||N>=16))mode=q.get("v");
   const a=months.indexOf(r[0]),b=months.indexOf(r[1]);
@@ -600,6 +632,14 @@ return MAP};
 SCOPES.kr.map=mkMap(window.KR_MAP||[],ALL,INSIDE);
 for(const k in SCOPES)if(k!=="kr")SCOPES[k].map=mkMap(SCOPES[k].geo,SCOPES[k].all,{});
 const MAP=SCOPES.kr.map.slice();
+function setMetric(k,quiet){
+  metric=k;for(const key in SCOPES)for(const s of SCOPES[key].all)s.raw=s.data[k];
+  document.querySelectorAll("#metrics button").forEach(b=>b.classList.toggle("on",b.dataset.m===k));
+  if(quiet)return;
+  mhover=null;mapTip(null);hover=null;tip.style.display="none";
+  to=target();cur=to;tw=1;reveal=0;
+  updateUI();drawBrush();invalidate();
+}
 // 보는 범위를 바꾼다: 지역 목록과 지도를 통째로 갈아 끼운다
 function setScope(k,quiet){
   scope=k;const S=SCOPES[k];ALL.length=0;ALL.push(...S.all);MAP.length=0;MAP.push(...S.map);MAP.forEach(r=>r.h=0);layout();
@@ -740,7 +780,7 @@ let tipAt=null;
 function mapTip(r,x,y){
   if(!r){mtip.style.display="none";tipAt=null;return}
   const m=mapMonth();tipAt={r,x,y,m,c:r.c};
-  mtip.innerHTML=`<div class="m">${r.name} · ${ym(months[m])}</div>`+(r.s?`<div class="r"><span>${mode==="cum"?dur(m-i0)+" 동안":mode==="yoy"?"1년 전보다":"최고점보다"}</span><span class="num ${r.c>=0?"up":"down"}">${pct(r.c)}</span></div>${mode==="cum"?`<div class="r"><span>${BASE}억이던 집</span><span class="num">${won(BASE*(1+r.c/100))}</span></div>`:""}`:`<div class="a">이 지역은 받아온 자료가 없습니다</div>`);
+  mtip.innerHTML=`<div class="m">${r.name} · ${ym(months[m])}</div>`+(r.s?`<div class="r"><span>${mode==="cum"?dur(m-i0)+" 동안":mode==="yoy"?"1년 전보다":"최고점보다"}</span><span class="num ${r.c>=0?"up":"down"}">${pct(r.c)}</span></div>${LVL()?`<div class="r"><span>전세가율</span><span class="num">${r.s.raw[m].toFixed(1)}%</span></div>`:mode==="cum"?`<div class="r"><span>${BASE}억이던 집</span><span class="num">${won(BASE*(1+r.c/100))}</span></div>`:""}`:`<div class="a">이 지역은 받아온 자료가 없습니다</div>`);
   mtip.style.display="block";
   const w=mtip.offsetWidth;mtip.style.left=Math.max(8,Math.min(x>MW/2?x-14-w:x+14,MW-w-8))+"px";mtip.style.top=Math.max(8,Math.min(y-60,MH-mtip.offsetHeight-8))+"px";
 }
@@ -805,7 +845,7 @@ cv.addEventListener("pointermove",e=>{
   if(bd>40){hover=null;tip.style.display="none";return}
   hover=best;
   const m=best;
-  tip.innerHTML=`<div class="m">${ym(months[m])} · ${mode==="cum"?BASE+"억이던 집 기준":mode==="yoy"?"1년 전보다":"최고점보다"}</div>`+[...SERIES].sort((a,b)=>reb(b,m)-reb(a,m)).map(s=>{const v=reb(s,m),c=v-B();return `<div class="r"><span><b style="background:${s.color}"></b>${s.name}</span><span class="num">${mode==="cum"?won(BASE*v/100)+" ":""}<span class="${c>=0?"up":"down"}">${pct(c)}</span></span></div>`}).join("");
+  tip.innerHTML=`<div class="m">${ym(months[m])} · ${LVL()&&mode==="cum"?"전세가율":mode==="cum"?BASE+"억이던 집 기준":mode==="yoy"?"1년 전보다":"최고점보다"}</div>`+[...SERIES].sort((a,b)=>reb(b,m)-reb(a,m)).map(s=>{const v=reb(s,m),c=v-B();return `<div class="r"><span><b style="background:${s.color}"></b>${s.name}</span><span class="num">${LVL()?s.raw[m].toFixed(1)+"% ":mode==="cum"?won(BASE*v/100)+" ":""}<span class="${c>=0?"up":"down"}">${pct(c)}</span></span></div>`}).join("");
   tip.style.display="block";
   const tw_=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(mx>W/2?mx-16-tw_:mx+16,W-tw_-8))+"px";tip.style.top=Math.max(8,Math.min(my-70,H-tip.offsetHeight-8))+"px";
 });
@@ -882,6 +922,11 @@ function toggleRegion(s){
   s.on=!s.on;layout();hover=null;tip.style.display="none";
   to=target();cur=to;tw=1;reveal=Math.min(reveal,.35);
   drawRegions();updateUI();drawBrush();invalidate();
+}
+if(Object.keys(METRICS).length>1){
+  const mt=document.getElementById("metrics");mt.hidden=false;
+  mt.innerHTML=Object.keys(METRICS).map(k=>`<button data-m="${k}" class="${k===metric?"on":""}">${METRICS[k].name}</button>`).join("");
+  mt.onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.m!==metric)setMetric(b.dataset.m)};
 }
 if(Object.keys(SCOPES).length>1){
   const sc=document.getElementById("scopes");sc.hidden=false;
