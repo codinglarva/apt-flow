@@ -695,7 +695,8 @@ mc.addEventListener("pointerup",e=>{
   const d=mdrag;mdrag=null;mc.classList.remove("drag");
   if(!d||d.moved)return;
   const b=mc.getBoundingClientRect(),r=mapHit(e.clientX-b.left,e.clientY-b.top);
-  if(r&&r.s){toggleRegion(r.s);mapTip(r,e.clientX-b.left,e.clientY-b.top)}
+  if(r&&r.s)toggleRegion(r.s);
+  if(r){mhover=r;mapTip(r,e.clientX-b.left,e.clientY-b.top);invalidate()}
 });
 mc.addEventListener("pointercancel",()=>{mdrag=null;mc.classList.remove("drag")});
 mc.addEventListener("pointerleave",()=>{if(!mdrag&&mhover){mhover=null;mapTip(null);invalidate()}});
