@@ -319,7 +319,7 @@ function drawRank(){
 }
 document.getElementById("rank").onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
 // 좁은 화면에서는 로고 줄은 흘려보내고 보기·기간·재생 줄만 위에 붙인다
-function stickTop(){const h=document.querySelector("header"),m=document.getElementById("modes");h.style.top=matchMedia("(max-width:760px)").matches?-(m.offsetTop-h.offsetTop-8)+"px":""}
+function stickTop(){const h=document.querySelector("header"),m=document.getElementById("modes");h.style.top=matchMedia("(max-width:760px)").matches?-(m.getBoundingClientRect().top-h.getBoundingClientRect().top-8)+"px":""}
 let hashT=0;
 const STILL=location.hash==="#still";let ready=false;
 function restore(){
