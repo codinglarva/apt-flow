@@ -58,7 +58,7 @@
   .stat{background:var(--panel);padding:14px 16px}
   .stat .k{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
   .stat .k b{width:14px;height:2px;border-radius:2px;display:inline-block}
-  .stat .v{font-size:28px;font-weight:600;letter-spacing:-.02em;margin-top:6px}
+  .stat .v{font-size:clamp(19px,2.3vw,28px);font-weight:600;letter-spacing:-.02em;margin-top:6px;white-space:nowrap}
   .stat .s{font-size:12px;color:var(--dim);margin-top:2px}
   .up{color:var(--green)} .down{color:var(--red)}
   .stage{position:relative;border:1px solid var(--line);border-radius:10px;background:
@@ -91,9 +91,25 @@
   .lead{margin:0 0 12px;font-size:17px;line-height:1.55;letter-spacing:-.01em;color:var(--mute)}
   .lead b{color:var(--text);font-weight:600} .lead b.up{color:var(--green)} .lead b.down{color:var(--red)}
   .lead span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+  body{word-break:keep-all;overflow-wrap:break-word}
+  /* 지역 순위: 변동률 순으로 세운 막대. 누르면 차트에 넣거나 뺀다 */
+  .rank{display:grid;grid-auto-flow:column;gap:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:6px}
+  .rank button{display:grid;grid-template-columns:20px 8px 34px minmax(40px,1fr) 62px auto;align-items:center;gap:8px;background:transparent;border:0;border-radius:6px;color:var(--mute);font:inherit;font-size:13px;padding:6px 8px;cursor:pointer;text-align:left;min-width:0}
+  .rank button:hover{background:#161616;color:var(--text)}
+  .rank button.on{color:var(--text)}
+  .rank .n{color:var(--dim);font-size:11px;text-align:right}
+  .rank i{width:8px;height:8px;border-radius:50%;background:var(--dim);opacity:.35}
+  .rank button.on i{opacity:1}
+  .rank .bar{height:6px;border-radius:3px;background:#1b1b1b;position:relative;overflow:hidden}
+  .rank .bar b{position:absolute;top:0;bottom:0;border-radius:3px}
+  .rank .p{text-align:right;font-size:12px;white-space:nowrap}
+  .rank .w{color:var(--dim);font-size:11px;text-align:right;width:128px;white-space:nowrap}
+  .rank .ref{font-size:10px;color:var(--dim);margin-left:3px}
   .note{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.6}
   @media (max-width:980px){.duo{grid-template-columns:minmax(0,1fr)} .mapstage{min-height:0;height:min(480px,112vw)}}
-  @media (max-width:760px){.stats{grid-template-columns:repeat(2,1fr)} #scene{height:380px} .stat .v{font-size:22px} .chip.kind{display:none} .wrap{padding:0 12px 32px} header{margin:0 -12px 12px;padding:10px 12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} header::-webkit-scrollbar{display:none} header>*{flex-shrink:0} header .sp{display:none} .seg button{padding:6px 9px;font-size:12px}}
+  @media (max-width:760px){.stats{grid-template-columns:repeat(2,1fr)} #scene{height:380px} .stat .v{font-size:clamp(17px,5vw,22px)} .stat{padding:12px 12px} .chip.kind{display:none} .wrap{padding:0 12px 32px} header{margin:0 -12px 12px;padding:10px 12px;gap:8px} header .sp{flex:0 0 100%;height:0;margin:-4px 0} header .seg{flex:1 1 auto} #modes{flex-basis:100%} header .seg button{flex:1;padding:7px 4px;font-size:12px}
+    th:first-child,td:first-child{position:sticky;left:0;background:var(--panel);box-shadow:1px 0 0 var(--line)} th,td{padding:9px 12px}
+    .rank{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-flow:row!important} .rank .w{display:none}}
 </style>
 </head>
 <body>
@@ -148,6 +164,9 @@
   </div>
   </div>
   </div>
+
+  <h2 id="rankH">지역 순위</h2>
+  <div class="rank" id="rank"></div>
 
   <h2>계산 근거 · 변동률 = 끝월 지수 ÷ 시작월 지수 − 1 (금액은 10억 × 끝월 ÷ 시작월)</h2>
   <div class="tablewrap"><table>
@@ -273,11 +292,12 @@ function updateUI(){
   const sorted=[...r].sort((a,b)=>b.c-a.c),top=sorted[0],low=sorted[sorted.length-1];
   const card=(k,x,label)=>{$("k"+k).innerHTML=`<b style="background:${x.s.color}"></b>${label} · ${x.s.name}`;const e=$("v"+k);e.textContent=pct(x.c);e.className="v num "+(x.c>=0?"up":"down");$("s"+k).textContent=`${BASE}억이던 집 → ${won(BASE*(1+x.c/100))}`};
   card("Top",top,top.c<0?"가장 덜 내린 지역":"가장 많이 오른 지역");card("Low",low,r.length>1?(low.c<0?"가장 많이 내린 지역":"가장 덜 오른 지역"):"선택한 지역");
-  const g=top.c-low.c,ge=$("vGap");$("kGap").textContent=r.length>1?`${top.s.name}과(와) ${low.s.name}의 차이`:"지역 간 차이";
+  const g=top.c-low.c,ge=$("vGap");$("kGap").textContent=r.length>1?`${top.s.name} · ${low.s.name} 차이`:"지역 간 차이";
   ge.textContent=r.length>1?won(BASE*g/100):"–";ge.className="v num "+(r.length>1?"up":"");
   $("sGap").textContent=r.length>1?`${BASE}억 기준 · ${g.toFixed(2)}%p`:"지역을 둘 이상 고르면 보입니다";
   const span=dur(i1-i0),lead=x=>`${x.s.name} <b class="${x.c>=0?"up":"down"}">${won(BASE*(1+x.c/100))}</b>`;
   $("lead").innerHTML=`${span} 전(${ym(months[i0])}) <b>${BASE}억</b>이던 아파트라면 ${ym(months[i1])}에는 ${lead(top)}${r.length>1?" · "+lead(low):""}<span>지수로 환산한 값이며 개별 집값과는 다를 수 있습니다</span>`;
+  drawRank();
   $("vBase").textContent=ym(months[i0]);
   $("sBase").textContent=`~ ${ym(months[i1])} · ${span}`;
   document.getElementById("rangeLab").textContent=`${months[i0]} ~ ${months[i1]}`;
@@ -288,6 +308,18 @@ function updateUI(){
   // 끄는 동안 매번 쓰면 브라우저의 주소 변경 횟수 제한(Safari: 30초에 100번)에 걸리므로 멈춘 뒤 한 번만 쓴다
   if(ready&&!STILL){clearTimeout(hashT);hashT=setTimeout(()=>{try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}${mode==="cum"?"":"&v="+mode}`)}catch(e){}},300)}
 }
+// 지역 순위: 끝월 값으로 모든 시도를 줄 세운다 (0을 가운데 두고 오르면 오른쪽 초록, 내리면 왼쪽 빨강)
+function drawRank(){
+  const rows=ALL.map(s=>({s,c:s.v[s.v.length-1]-B()})).sort((a,b)=>b.c-a.c),mx=Math.max(1e-9,...rows.map(x=>Math.abs(x.c)));
+  const neg=rows.some(x=>x.c<0),pos=rows.some(x=>x.c>0),z=neg&&pos?50:neg?100:0,half=neg&&pos?50:100,el=document.getElementById("rank");
+  document.getElementById("rankH").textContent="지역 순위 · "+(mode==="cum"?`${ym(months[i0])}부터 ${ym(months[i1])}까지 변동`:mode==="yoy"?`${ym(months[i1])}, 1년 전보다`:`${ym(months[i1])}, 기간 내 최고점보다`)+" · 누르면 차트에 넣거나 뺍니다";
+  el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
+  el.innerHTML=rows.map((x,i)=>{const w=Math.abs(x.c)/mx*half,up=x.c>=0;
+    return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${i+1}</span><i style="background:${x.s.color}"></i><span>${x.s.name}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
+}
+document.getElementById("rank").onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
+// 좁은 화면에서는 로고 줄은 흘려보내고 보기·기간·재생 줄만 위에 붙인다
+function stickTop(){const h=document.querySelector("header"),m=document.getElementById("modes");h.style.top=matchMedia("(max-width:760px)").matches?-(m.offsetTop-h.offsetTop-8)+"px":""}
 let hashT=0;
 const STILL=location.hash==="#still";let ready=false;
 function restore(){
@@ -303,15 +335,31 @@ function restore(){
 const cv=document.getElementById("scene"),cx=cv.getContext("2d");
 let W=0,H=0,DPR=1;
 function fit(c){const r=c.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);c.width=r.width*DPR;c.height=r.height*DPR;return r}
-function resize(){const r=fit(cv);W=r.width;H=r.height;const m=fit(mc);MW=m.width;MH=m.height;drawBrush();invalidate()}
-const XW=1.55,YH=1.1,ZD=.95;
+function resize(){stickTop();const r=fit(cv);W=r.width;H=r.height;fitScene();const m=fit(mc);MW=m.width;MH=m.height;drawBrush();invalidate()}
+const XW=1.55,ZD=.95;let YH=1.1;
 function P(x,y,z){
   y-=YH*.5;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const x1=x*cy-z*sy,z1=x*sy+z*cy;
   const y2=y*cp-z1*sp,z2=y*sp+z1*cp;
-  const s=3.4/(3.4+z2)*Math.min(W/4.5,H/2.45)*zoom;
-  return[W/2+x1*s,H/2+24-y2*s,z2];
+  const s=3.4/(3.4+z2)*FS*zoom;
+  return[FX+x1*s,FY-y2*s,z2];
+}
+// 기본 각도(자동 흔들림 포함)에서 상자가 여백 안에 꽉 차도록 배율과 중심을 정한다.
+// 왼쪽은 % 눈금, 오른쪽은 끝점 이름표, 위는 안내 문구, 아래는 연도 눈금 자리다
+let FS=1,FX=0,FY=0;
+function fitScene(){
+  const y0=yaw,p0=pitch,z0=zoom,pl=48,pr=W<500?104:116,pt=44,pb=30,w=Math.max(60,W-pl-pr),h=Math.max(60,H-pt-pb);
+  pitch=DEF.pitch;zoom=1;
+  // 상자 높이는 폭이 먼저 꽉 차는 한에서 키워, 세로로 긴 패널도 비지 않게 한다
+  for(YH=3;;YH-=.1){
+    let a=1e9,b=-1e9,c=1e9,d=-1e9;FS=1;FX=FY=0;
+    for(const dy of[-.09,0,.09]){yaw=DEF.yaw+dy;
+      for(const x of[-XW,XW])for(const y of[0,YH])for(const zz of[-ZD,ZD]){const q=P(x,y,zz);a=Math.min(a,q[0]);b=Math.max(b,q[0]);c=Math.min(c,q[1]);d=Math.max(d,q[1])}}
+    FS=Math.min(w/(b-a),h/(d-c));FX=pl+(w-(b-a)*FS)/2-a*FS;FY=pt+(h-(d-c)*FS)/2-c*FS;
+    if(w/(b-a)<=h/(d-c)||YH<=1.1)break;
+  }
+  yaw=y0;pitch=p0;zoom=z0;
 }
 const line=(a,b)=>{cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke()};
 const yOf=v=>(v-cur.lo)/(cur.hi-cur.lo)*YH;
@@ -349,7 +397,7 @@ function draw(){
     cx.strokeStyle=base?"rgba(62,207,142,.0)":"rgba(255,255,255,.06)";
     line(P(-XW,y,ZD),P(XW,y,ZD));
     cx.strokeStyle="rgba(255,255,255,.04)";line(P(-XW,y,-ZD),P(-XW,y,ZD));
-    const p=P(-XW,y,-ZD);cx.fillStyle="#6b6b6b";{const w=mode==="cum"?v-100:v,z=Math.abs(w)<1e-9;cx.fillText((w>0&&!z?"+":"")+(z?0:w).toFixed(st<1?1:0)+"%",p[0]-8,p[1])}
+    const p=P(-XW,y,-ZD);cx.fillStyle=base?"rgba(62,207,142,.9)":"#6b6b6b";{const w=mode==="cum"?v-100:v,z=Math.abs(w)<1e-9;cx.fillText((w>0&&!z?"+":"")+(z?0:w).toFixed(st<1?1:0)+"%",p[0]-8,p[1])}
   }
   // 기준선 100
   const y100=yOf(B());
@@ -357,7 +405,6 @@ function draw(){
   line(P(-XW,y100,ZD),P(XW,y100,ZD));line(P(-XW,y100,-ZD),P(-XW,y100,ZD));
   SERIES.forEach(s=>line(P(-XW,y100,s.z),P(XW,y100,s.z)));
   cx.setLineDash([]);
-  {const p=P(XW,y100,ZD);cx.textAlign="left";cx.fillStyle="rgba(62,207,142,.8)";cx.fillText(mode==="cum"?"0% (시작월)":mode==="yoy"?"0% (1년 전과 같음)":"0% (고점)",p[0]+6,p[1])}
   // 벽 모서리
   cx.strokeStyle="rgba(255,255,255,.1)";
   line(P(-XW,0,ZD),P(-XW,YH,ZD));line(P(XW,0,ZD),P(XW,YH,ZD));line(P(-XW,0,-ZD),P(-XW,0,ZD));line(P(-XW,0,ZD),P(XW,0,ZD));line(P(-XW,0,-ZD),P(XW,0,-ZD));line(P(XW,0,-ZD),P(XW,0,ZD));
@@ -531,24 +578,29 @@ function drawFloor(){
 const SANS="-apple-system,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif",MONO="ui-monospace,Menlo,Consolas,monospace";
 function drawLabels(){
   mg.textBaseline="middle";mg.lineJoin="round";
-  const pills=[];
-  for(const r of MAP){
-    const p=MP(r.cx,r.cy,r.h);
-    if(r===mhover||(r.s&&r.s.on)){pills.push({r,p});continue}
-    mg.textAlign="center";mg.font="10px "+SANS;
-    mg.strokeStyle="rgba(0,0,0,.45)";mg.lineWidth=2.5;mg.strokeText(r.name,p[0],p[1]);
-    mg.fillStyle=r.s?"rgba(255,255,255,.55)":"rgba(255,255,255,.28)";mg.fillText(r.name,p[0],p[1]);
-  }
+  const H=20,pills=[],rest=[];
+  for(const r of MAP){const p=MP(r.cx,r.cy,r.h);(r===mhover||(r.s&&r.s.on)?pills:rest).push({r,p})}
   // 고른 지역은 핀 모양 이름표로 띄우고, 서로 겹치면 위로 민다
-  const placed=[],H=20;
   pills.sort((a,b)=>b.p[1]-a.p[1]);
   for(const o of pills){
-    const r=o.r,v=r.s?pct(r.c):"";
-    mg.font="600 11px "+SANS;const wn=mg.measureText(r.name).width;
-    mg.font="10.5px "+MONO;const wv=v?mg.measureText(v).width+6:0,w=wn+wv+16;
-    const x=Math.max(4,Math.min(o.p[0]-w/2,MW-w-4));let y=o.p[1]-18-H;
-    while(placed.some(q=>x<q.x+q.w+3&&q.x<x+w+3&&y<q.y+H+3&&q.y<y+H+3))y-=H+3;
-    placed.push({x,y,w});
+    const r=o.r;o.v=r.s?pct(r.c):"";
+    mg.font="600 11px "+SANS;o.wn=mg.measureText(r.name).width;
+    mg.font="10.5px "+MONO;o.w=o.wn+(o.v?mg.measureText(o.v).width+6:0)+16;
+    o.x=Math.max(4,Math.min(o.p[0]-o.w/2,MW-o.w-4));o.y=o.p[1]-18-H;
+    while(pills.some(q=>q!==o&&q.w&&q.y!=null&&o.x<q.x+q.w+3&&q.x<o.x+o.w+3&&o.y<q.y+H+3&&q.y<o.y+H+3))o.y-=H+3;
+  }
+  // 나머지 이름은 넓은 시도부터 놓고, 이름표나 다른 이름과 겹치면 생략한다 (마우스를 올리면 보인다)
+  const taken=pills.map(o=>({x:o.x,y:o.y,w:o.w,h:H})).concat(pills.map(o=>({x:o.p[0]-4,y:o.p[1]-4,w:8,h:8})));
+  mg.textAlign="center";mg.font="10px "+SANS;
+  for(const o of rest.sort((a,b)=>b.r.big.A-a.r.big.A)){
+    const w=mg.measureText(o.r.name).width+4,b={x:o.p[0]-w/2,y:o.p[1]-7,w,h:14};
+    if(taken.some(q=>b.x<q.x+q.w&&q.x<b.x+b.w&&b.y<q.y+q.h&&q.y<b.y+b.h))continue;
+    taken.push(b);
+    mg.strokeStyle="rgba(0,0,0,.45)";mg.lineWidth=2.5;mg.strokeText(o.r.name,o.p[0],o.p[1]);
+    mg.fillStyle=o.r.s?"rgba(255,255,255,.55)":"rgba(255,255,255,.28)";mg.fillText(o.r.name,o.p[0],o.p[1]);
+  }
+  for(const o of pills){
+    const r=o.r,{x,y,w,v,wn}=o;
     mg.strokeStyle="rgba(255,255,255,.4)";mg.lineWidth=1;mg.beginPath();mg.moveTo(o.p[0],o.p[1]);mg.lineTo(o.p[0],y+H);mg.stroke();
     mg.fillStyle="#fff";mg.beginPath();mg.arc(o.p[0],o.p[1],2.2,0,7);mg.fill();
     mg.beginPath();mg.roundRect?mg.roundRect(x,y,w,H,6):mg.rect(x,y,w,H);
