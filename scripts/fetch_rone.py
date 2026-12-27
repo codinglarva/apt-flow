@@ -205,7 +205,7 @@ def main():
     ap.add_argument("--cached", action="store_true", help="R-ONE을 호출하지 않고 이번 달에 받아 둔 응답만으로 저장한다")
     a = ap.parse_args()
     key = os.environ.get("RONE_API_KEY", "").strip()
-    if not key:
+    if not key and not a.cached:
         raise SystemExit("RONE_API_KEY 환경변수에 R-ONE 인증키를 넣어 주세요.")
     try:
         def no_call(url):
