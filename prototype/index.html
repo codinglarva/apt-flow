@@ -105,6 +105,14 @@
   .rank .p{text-align:right;font-size:12px;white-space:nowrap}
   .rank .w{color:var(--dim);font-size:11px;text-align:right;width:128px;white-space:nowrap}
   .rank .ref{font-size:10px;color:var(--dim);margin-left:3px}
+  /* 움직임: 버튼 반응, 순위 막대, 섹션 등장 */
+  button{transition:color .15s,background-color .15s,border-color .15s,opacity .15s,transform .1s}
+  button:active{transform:scale(.97)}
+  .regions button i,.rank i{transition:opacity .15s}
+  .rank .bar b{transition:left .45s cubic-bezier(.2,.7,.2,1),width .45s cubic-bezier(.2,.7,.2,1),background-color .3s}
+  .rise{opacity:0;transform:translateY(14px)}
+  .rise.in{opacity:1;transform:none;transition:opacity .5s ease,transform .5s cubic-bezier(.2,.7,.2,1)}
+  @media (prefers-reduced-motion:reduce){button,.rank .bar b,.rise.in{transition:none} .rise{opacity:1;transform:none} button:active{transform:none}}
   .note{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.6}
   @media (max-width:980px){.duo{grid-template-columns:minmax(0,1fr)} .mapstage{min-height:0;height:min(480px,112vw)}}
   @media (max-width:760px){.stats{grid-template-columns:repeat(2,1fr)} #scene{height:380px} .stat .v{font-size:clamp(17px,5vw,22px)} .stat{padding:12px 12px} .chip.kind{display:none} .wrap{padding:0 12px 32px} header{margin:0 -12px 12px;padding:10px 12px;gap:8px} header .sp{flex:0 0 100%;height:0;margin:-4px 0} header .seg{flex:1 1 auto} #modes{flex-basis:100%} header .seg button{flex:1;padding:7px 4px;font-size:12px}
@@ -284,16 +292,27 @@ function setRange(a,b){
 const lerp=(a,b,t)=>a+(b-a)*t;
 function snapshot(){return{vals:cur.vals.map(v=>v.slice()),lo:cur.lo,hi:cur.hi}}
 
+// 숫자는 이전 값에서 새 값으로 굴러간다 (끌어서 계속 바뀌는 중에는 지금 보이는 값에서 이어간다)
+function roll(el,v,fmt){
+  const a=el._v,t0=performance.now();el._v=v;el._t=t0;
+  if(a==null||a===v||STILL||calm||document.hidden){el.textContent=fmt(v);return}
+  const from=el._s==null?a:el._s;
+  (function tick(){
+    if(el._t!==t0)return;
+    const k=Math.min(1,(performance.now()-t0)/380),e=1-Math.pow(1-k,3);el._s=from+(v-from)*e;el.textContent=fmt(el._s);
+    if(k<1)requestAnimationFrame(tick);else el._s=null;
+  })();
+}
 function updateUI(){
   const r=SERIES.map(s=>{
     let pk=i0;for(let m=i0;m<=i1;m++)if(s.raw[m]>s.raw[pk])pk=m;   // 기간 내 고점
     return {s,a:s.raw[i0],b:s.raw[i1],c:(s.raw[i1]/s.raw[i0]-1)*100,pk,dd:(s.raw[i1]/s.raw[pk]-1)*100}});
   const $=id=>document.getElementById(id);
   const sorted=[...r].sort((a,b)=>b.c-a.c),top=sorted[0],low=sorted[sorted.length-1];
-  const card=(k,x,label)=>{$("k"+k).innerHTML=`<b style="background:${x.s.color}"></b>${label} · ${x.s.name}`;const e=$("v"+k);e.textContent=pct(x.c);e.className="v num "+(x.c>=0?"up":"down");$("s"+k).textContent=`${BASE}억이던 집 → ${won(BASE*(1+x.c/100))}`};
+  const card=(k,x,label)=>{$("k"+k).innerHTML=`<b style="background:${x.s.color}"></b>${label} · ${x.s.name}`;const e=$("v"+k);roll(e,x.c,pct);e.className="v num "+(x.c>=0?"up":"down");$("s"+k).textContent=`${BASE}억이던 집 → ${won(BASE*(1+x.c/100))}`};
   card("Top",top,top.c<0?"가장 덜 내린 지역":"가장 많이 오른 지역");card("Low",low,r.length>1?(low.c<0?"가장 많이 내린 지역":"가장 덜 오른 지역"):"선택한 지역");
   const g=top.c-low.c,ge=$("vGap");$("kGap").textContent=r.length>1?`${top.s.name} · ${low.s.name} 차이`:"지역 간 차이";
-  ge.textContent=r.length>1?won(BASE*g/100):"–";ge.className="v num "+(r.length>1?"up":"");
+  if(r.length>1)roll(ge,BASE*g/100,won);else{ge._v=null;ge._t=0;ge.textContent="–"}ge.className="v num "+(r.length>1?"up":"");
   $("sGap").textContent=r.length>1?`${BASE}억 기준 · ${g.toFixed(2)}%p`:"지역을 둘 이상 고르면 보입니다";
   const span=dur(i1-i0),lead=x=>`${x.s.name} <b class="${x.c>=0?"up":"down"}">${won(BASE*(1+x.c/100))}</b>`;
   $("lead").innerHTML=`${span} 전(${ym(months[i0])}) <b>${BASE}억</b>이던 아파트라면 ${ym(months[i1])}에는 ${lead(top)}${r.length>1?" · "+lead(low):""}<span>지수로 환산한 값이며 개별 집값과는 다를 수 있습니다</span>`;
@@ -314,8 +333,17 @@ function drawRank(){
   const neg=rows.some(x=>x.c<0),pos=rows.some(x=>x.c>0),z=neg&&pos?50:neg?100:0,half=neg&&pos?50:100,el=document.getElementById("rank");
   document.getElementById("rankH").textContent="지역 순위 · "+(mode==="cum"?`${ym(months[i0])}부터 ${ym(months[i1])}까지 변동`:mode==="yoy"?`${ym(months[i1])}, 1년 전보다`:`${ym(months[i1])}, 기간 내 최고점보다`)+" · 누르면 차트에 넣거나 뺍니다";
   el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
+  const move=!STILL&&!calm&&el.children.length,old={};
+  if(move)for(const b of el.children){const r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;old[b.dataset.id]={x:r.left,y:r.top,l:q.left,w:q.width}}
   let n=0;el.innerHTML=rows.map(x=>{const w=Math.abs(x.c)/mx*half,up=x.c>=0;
     return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.name==="전국"?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.name==="전국"?'<span class="ref">평균</span>':""}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
+  // 순위가 바뀐 줄은 이전 자리에서 새 자리로 미끄러지고, 막대는 이전 길이에서 자란다
+  if(move){
+    const list=[...el.children].map(b=>{const o=old[b.dataset.id],r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;return{b,o,q,dx:o?o.x-r.left:0,dy:o?o.y-r.top:0,l:q.left,w:q.width}});
+    for(const t of list)if(t.o){t.b.style.transition="none";t.b.style.transform=`translate(${t.dx}px,${t.dy}px)`;t.q.transition="none";t.q.left=t.o.l;t.q.width=t.o.w}
+    el.offsetWidth;
+    for(const t of list)if(t.o){t.b.style.transition="transform .45s cubic-bezier(.2,.7,.2,1),color .15s,background-color .15s";t.b.style.transform="";t.q.transition="";t.q.left=t.l;t.q.width=t.w}
+  }
 }
 document.getElementById("rank").onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
 // 좁은 화면에서는 로고 줄은 흘려보내고 보기·기간·재생 줄만 위에 붙인다
@@ -478,6 +506,17 @@ function draw(){
 // 움직이는 것이 있을 때만, 화면에 보이는 캔버스만 그린다
 let raf=0;const vis={scene:true,map:true};
 const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+// 시점 초기화·확대 버튼은 목표 각도·배율까지 부드럽게 옮겨간다. 직접 끌거나 확대하면 그만둔다
+let viewTo=null,mapTo=null;
+function ease(get,set,to){let far=false;for(const k in to){const d=to[k]-get(k);if(Math.abs(d)>.002){set(k,get(k)+d*.2);far=true}else set(k,to[k])}return far}
+function stepView(){
+  let busy=false;
+  if(viewTo){if(ease(k=>k==="yaw"?yaw:k==="pitch"?pitch:zoom,(k,v)=>{if(k==="yaw")yaw=v;else if(k==="pitch")pitch=v;else zoom=v},viewTo))busy=true;else{viewTo=null;auto=true}fitScene()}
+  if(mapTo){if(ease(k=>k==="yaw"?myaw:k==="elev"?melev:mzoom,(k,v)=>{if(k==="yaw")myaw=v;else if(k==="elev")melev=v;else mzoom=v},mapTo))busy=true;else mapTo=null}
+  return busy;
+}
+function goView(t){if(STILL||calm){yaw=t.yaw;pitch=t.pitch;zoom=t.zoom;auto=true;fitScene()}else{auto=false;viewTo=t}invalidate()}
+function goMap(t){if(STILL||calm){if(t.yaw!=null)myaw=t.yaw;if(t.elev!=null)melev=t.elev;mzoom=t.zoom}else mapTo=t;invalidate()}
 function invalidate(){if(!raf&&!document.hidden)raf=requestAnimationFrame(frame)}
 function frame(){
   raf=0;let busy=false;
@@ -485,6 +524,7 @@ function frame(){
     cur={vals:to.vals.map((v,i)=>v.map((x,k)=>lerp(from.vals[i][k],x,e))),lo:lerp(from.lo,to.lo,e),hi:lerp(from.hi,to.hi,e)}}
   if(reveal<1){reveal=Math.min(1,reveal+speed);busy=true;if(reveal>=1){speed=.018;playBtn.textContent="▶ 재생"}}
   if(auto&&!calm&&vis.scene){yaw=DEF.yaw+Math.sin(performance.now()/3800)*.09;busy=true}
+  if(stepView())busy=true;
   if(stepMap())busy=true;
   if(vis.scene)draw();
   if(vis.map)drawMap();
@@ -539,7 +579,7 @@ function stepMap(){
   let busy=false;const m=mapMonth();
   for(const r of MAP){
     r.c=r.s?r.s.v[m-i0]-B():0;
-    const t=r.s&&r.c>0?.03+HMAX*r.c/mapUp:.03,d=t-r.h;
+    const t=(r.s&&r.c>0?.03+HMAX*r.c/mapUp:.03)+(r===mhover&&r.s&&!calm?.03:0),d=t-r.h;   // 마우스를 올린 지역은 살짝 솟는다
     if(Math.abs(d)>.0015){r.h+=d*.2;busy=true}else r.h=t;
   }
   if(tipAt&&(tipAt.m!==m||tipAt.c!==tipAt.r.c))mapTip(tipAt.r,tipAt.x,tipAt.y);   // 열린 말풍선도 지도와 같은 달을 따라간다
@@ -680,8 +720,8 @@ function pinch(el,get,set,begin){
   const up=e=>{if(pts.delete(e.pointerId))d0=0};
   el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
 }
-pinch(mc,()=>mzoom,z=>mzoom=Math.max(.7,Math.min(2.6,z)),()=>{mdrag=null;mhover=null;mapTip(null);mc.classList.remove("drag")});
-mc.addEventListener("pointerdown",e=>{mdrag={x:e.clientX,y:e.clientY,yaw:myaw,elev:melev,moved:false};mc.setPointerCapture(e.pointerId)});
+pinch(mc,()=>mzoom,z=>mzoom=Math.max(.7,Math.min(2.6,z)),()=>{mdrag=null;mapTo=null;mhover=null;mapTip(null);mc.classList.remove("drag")});
+mc.addEventListener("pointerdown",e=>{mapTo=null;mdrag={x:e.clientX,y:e.clientY,yaw:myaw,elev:melev,moved:false};mc.setPointerCapture(e.pointerId)});
 mc.addEventListener("pointermove",e=>{
   const b=mc.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
   if(mdrag){
@@ -702,15 +742,15 @@ mc.addEventListener("pointerup",e=>{
 });
 mc.addEventListener("pointercancel",()=>{mdrag=null;mc.classList.remove("drag")});
 mc.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch"&&!mdrag&&mhover){mhover=null;mapTip(null);invalidate()}});
-mc.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();mzoom=Math.max(.7,Math.min(2.6,mzoom*(e.deltaY>0?.94:1.06)));invalidate()},{passive:false});
-document.querySelector(".zoom").onclick=e=>{const z=+(e.target.dataset.z||0);if(z){mzoom=Math.max(.7,Math.min(2.6,mzoom*(z>0?1.25:.8)));invalidate()}};
-document.getElementById("mreset").onclick=()=>{myaw=MDEF.yaw;melev=MDEF.elev;mzoom=MDEF.zoom;invalidate()};
+mc.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();mapTo=null;mzoom=Math.max(.7,Math.min(2.6,mzoom*(e.deltaY>0?.94:1.06)));invalidate()},{passive:false});
+document.querySelector(".zoom").onclick=e=>{const z=+(e.target.dataset.z||0);if(z)goMap({zoom:Math.max(.7,Math.min(2.6,(mapTo?mapTo.zoom:mzoom)*(z>0?1.25:.8)))})};
+document.getElementById("mreset").onclick=()=>goMap({...MDEF});
 
 // ───────── 조작 ─────────
 const tip=document.getElementById("tip");
 let dragging=null;
-pinch(cv,()=>zoom,z=>zoom=Math.max(.65,Math.min(1.9,z)),()=>{dragging=null;auto=false;cv.classList.remove("drag")});
-cv.addEventListener("pointerdown",e=>{dragging={x:e.clientX,y:e.clientY,yaw,pitch};auto=false;cv.classList.add("drag");cv.setPointerCapture(e.pointerId);hover=null;tip.style.display="none";invalidate()});
+pinch(cv,()=>zoom,z=>zoom=Math.max(.65,Math.min(1.9,z)),()=>{dragging=null;viewTo=null;auto=false;cv.classList.remove("drag")});
+cv.addEventListener("pointerdown",e=>{viewTo=null;dragging={x:e.clientX,y:e.clientY,yaw,pitch};auto=false;cv.classList.add("drag");cv.setPointerCapture(e.pointerId);hover=null;tip.style.display="none";invalidate()});
 cv.addEventListener("pointermove",e=>{
   invalidate();
   if(dragging){yaw=Math.max(-1.15,Math.min(1.15,dragging.yaw+(e.clientX-dragging.x)*.006));pitch=Math.max(.04,Math.min(1.1,dragging.pitch+(e.clientY-dragging.y)*.005));fitScene();return}
@@ -737,8 +777,8 @@ cv.addEventListener("pointerup",e=>{
 cv.addEventListener("pointercancel",end);
 cv.addEventListener("pointerleave",e=>{if(!dragging&&e.pointerType!=="touch"){hover=null;tip.style.display="none";invalidate()}});
 // 그냥 휠은 페이지 스크롤에 맡기고, Ctrl(또는 트랙패드 핀치)일 때만 확대한다
-cv.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();auto=false;zoom=Math.max(.65,Math.min(1.9,zoom*(e.deltaY>0?.94:1.06)));invalidate()},{passive:false});
-document.getElementById("reset").onclick=()=>{yaw=DEF.yaw;pitch=DEF.pitch;zoom=DEF.zoom;auto=true;fitScene();invalidate()};
+cv.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();viewTo=null;auto=false;zoom=Math.max(.65,Math.min(1.9,zoom*(e.deltaY>0?.94:1.06)));invalidate()},{passive:false});
+document.getElementById("reset").onclick=()=>goView({...DEF});
 document.getElementById("presets").onclick=e=>{const y=e.target.dataset&&e.target.dataset.y;if(y==null)return;setRange(+y?Math.max(0,N-1-y*12):0,N-1)};
 // 보기 전환
 const modesEl=document.getElementById("modes");
@@ -808,6 +848,11 @@ window.addEventListener("resize",resize);
 restore();drawRegions();ready=true;
 resize();to=target();cur=to;updateUI();drawBrush();
 if(STILL){reveal=1;auto=false}
+// 아래 섹션은 화면에 들어올 때 한 번 떠오른다
+if(!STILL&&!calm&&"IntersectionObserver" in window){
+  const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}}),{rootMargin:"0px 0px -6% 0px"});
+  document.querySelectorAll(".stats,.lead,.tools,.duo,#rankH,.rank,.tablewrap,.wrap>h2,.note").forEach((e,i)=>{e.classList.add("rise");e.style.transitionDelay=Math.min(i,4)*60+"ms";io.observe(e)});
+}
 invalidate();
 </script>
 </body>
