@@ -66,6 +66,7 @@
   #scene{display:block;width:100%;height:500px;cursor:grab;touch-action:pan-y}
   #scene.drag{cursor:grabbing}
   .hint{position:absolute;left:14px;top:12px;font-size:12px;color:var(--dim);right:110px;line-height:1.5}
+  .hint .touch{display:none} @media (hover:none){.hint .pc{display:none} .hint .touch{display:inline}}
   .hint b{color:var(--text);font-weight:500}
   .reset{position:absolute;right:12px;top:10px;background:transparent;border:1px solid var(--line2);color:var(--mute);border-radius:6px;font-size:12px;padding:4px 9px;cursor:pointer;font-family:inherit}
   .reset:hover{color:var(--text)}
@@ -137,7 +138,7 @@
 
   <div class="stage" id="stage">
     <canvas id="scene"></canvas>
-    <div class="hint">드래그: 회전 · Ctrl+휠: 확대 · 마우스를 올리면 월별 값</div>
+    <div class="hint"><span class="pc">드래그: 회전 · Ctrl+휠: 확대 · 마우스를 올리면 월별 값</span><span class="touch">한 손가락: 회전 · 두 손가락: 확대 · 누르면 월별 값</span></div>
     <button class="reset" id="reset">시점 초기화</button>
     <div id="tip" class="tip"></div>
   </div>
@@ -594,6 +595,24 @@ function mapTip(r,x,y){
   mtip.style.display="block";
   const w=mtip.offsetWidth;mtip.style.left=Math.max(8,Math.min(x>MW/2?x-14-w:x+14,MW-w-8))+"px";mtip.style.top=Math.max(8,Math.min(y-60,MH-mtip.offsetHeight-8))+"px";
 }
+// 두 손가락 벌리기로 확대. 먼저 등록해 두 손가락일 때는 회전·선택 처리를 건너뛴다
+function pinch(el,get,set,begin){
+  const pts=new Map();let d0=0,z0=1;
+  const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+  el.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="touch")return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){d0=dist()||1;z0=get();begin();e.stopImmediatePropagation()}
+  });
+  el.addEventListener("pointermove",e=>{
+    if(!pts.has(e.pointerId))return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2&&d0){set(z0*dist()/d0);invalidate();e.stopImmediatePropagation()}
+  });
+  const up=e=>{if(pts.delete(e.pointerId))d0=0};
+  el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+}
+pinch(mc,()=>mzoom,z=>mzoom=Math.max(.7,Math.min(2.6,z)),()=>{mdrag=null;mhover=null;mapTip(null);mc.classList.remove("drag")});
 mc.addEventListener("pointerdown",e=>{mdrag={x:e.clientX,y:e.clientY,yaw:myaw,elev:melev,moved:false};mc.setPointerCapture(e.pointerId)});
 mc.addEventListener("pointermove",e=>{
   const b=mc.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
@@ -621,6 +640,7 @@ document.getElementById("mreset").onclick=()=>{myaw=MDEF.yaw;melev=MDEF.elev;mzo
 // ───────── 조작 ─────────
 const tip=document.getElementById("tip");
 let dragging=null;
+pinch(cv,()=>zoom,z=>zoom=Math.max(.65,Math.min(1.9,z)),()=>{dragging=null;auto=false;cv.classList.remove("drag")});
 cv.addEventListener("pointerdown",e=>{dragging={x:e.clientX,y:e.clientY,yaw,pitch};auto=false;cv.classList.add("drag");cv.setPointerCapture(e.pointerId);hover=null;tip.style.display="none";invalidate()});
 cv.addEventListener("pointermove",e=>{
   invalidate();
