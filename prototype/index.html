@@ -283,18 +283,22 @@ if(REAL){
   for(let i=ALL.length-1;i>=0;i--){const r=REAL.regions[ALL[i].name];if(Array.isArray(r)&&r.length===N)ALL[i].raw=r;else ALL.splice(i,1)}
   const b=document.getElementById("srcBadge");b.textContent=`R-ONE 실제 지수 · ${REAL.fetched||""} 수집`;
   const miss=(window.KR_MAP||[]).map(d=>d.n).filter(n=>!ALL.some(s=>s.name===n));
-  document.getElementById("srcNote").innerHTML=`한국부동산원 R-ONE 월간 아파트 매매가격지수(통계표 ${REAL.table||"-"})입니다.${miss.length?" 아직 받지 못한 지역: "+miss.join(", ")+".":""} 전세·전세가율, 서울 구·경기 시군, 시장 온도는 실제 자료가 없어 <a href="?sample">샘플 데이터 화면</a>에서만 볼 수 있습니다.`;
+  document.getElementById("srcNote").innerHTML=`한국부동산원 R-ONE 월간 아파트 매매가격지수(통계표 ${REAL.table||"-"})입니다.${miss.length?" 아직 받지 못한 지역: "+miss.join(", ")+".":""} ${[["서울","서울 구"],["경기","경기 시군"]].map(([n,t])=>{const got=Object.keys((REAL.sub||{})[n]||{}).length,all=((window.KR_SUB||{})[n]||[]).length;return got>=all?"":got?` ${t}는 ${all}곳 중 ${got}곳만 받았습니다.`:""}).join("")} 전세·전세가율${[["서울","서울 구"],["경기","경기 시군"]].filter(([n])=>!Object.keys((REAL.sub||{})[n]||{}).length).map(x=>", "+x[1]).join("")}, 시장 온도는 실제 자료를 받지 않아 <a href="?sample">샘플 데이터 화면</a>에서만 볼 수 있습니다.`;
 }
 else if(FORCE){if(window.APT_DATA)document.getElementById("srcNote").insertAdjacentHTML("beforeend",` <a href="${location.pathname}">실제 지수 화면으로</a>`)}
 else if(window.APT_DATA)document.getElementById("srcBadge").textContent="data.js를 쓸 수 없어 샘플 데이터 표시 (4개월 이상 필요)";
 // 더 들어가 보기: 서울은 구, 경기는 시군. 값은 그 시도의 흐름에 지역별 기울기와 굴곡을 더해 만든 가상의 값
 const SCOPES={kr:{name:"전국",all:ALL.slice()}};
-if(!REAL)for(const[k,name,pre,on,hot]of[["seoul","서울","s",["강남","노원","은평"],["강남","서초","송파","용산","성동","마포"]],["gg","경기","g",["성남","수원","평택"],["성남","과천","하남","용인","화성"]]]){
+for(const[k,name,pre,on,hot]of[["seoul","서울","s",["강남","노원","은평"],["강남","서초","송파","용산","성동","마포"]],["gg","경기","g",["성남","수원","평택"],["성남","과천","하남","용인","화성"]]]){
   const top=ALL.find(s=>s.name===name),subs=(window.KR_SUB||{})[name];if(!top||!subs)continue;
   let seed=name.charCodeAt(0);const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
+  const real=REAL&&((REAL.sub||{})[name]||{}),has=d=>!REAL||(Array.isArray(real[d.n])&&real[d.n].length===N);
+  if(REAL&&!subs.some(has))continue;                 // 실제 데이터에서는 받은 구·시군만 쓴다. 못 받은 곳은 지도에 자료 없음으로 남는다
   const all=subs.map((d,i)=>{
+    if(REAL)return has(d)?{id:pre+i,name:d.n,rgb:ALL[i%ALL.length].rgb,on:on.includes(d.n),raw:real[d.n]}:null;
     const drift=(rnd()-.5)*.16+(hot.includes(d.n)?.1:0),amp=1+rnd()*2.5,ph=rnd()*6.28;
-    return{id:pre+i,name:d.n,rgb:ALL[i%17].rgb,on:on.includes(d.n),raw:top.raw.map((v,m)=>Math.round((v*(1+drift*(m/SN-.6))+Math.sin(m/15+ph)*amp)*100)/100)}});
+    return{id:pre+i,name:d.n,rgb:ALL[i%17].rgb,on:on.includes(d.n),raw:top.raw.map((v,m)=>Math.round((v*(1+drift*(m/SN-.6))+Math.sin(m/15+ph)*amp)*100)/100)}}).filter(Boolean);
+  if(!all.some(s=>s.on))all.slice(0,3).forEach(s=>s.on=true);
   all.push({id:pre+"all",name,rgb:"217,217,217",raw:top.raw,on:true,agg:true});
   SCOPES[k]={name,all,geo:subs};
 }
@@ -594,16 +598,17 @@ function draw(){
   // 바닥 격자
   cx.strokeStyle="rgba(255,255,255,.055)";
   for(let i=0;i<=8;i++){const z=-ZD+2*ZD*i/8;line(P(-XW,0,z),P(XW,0,z))}
-  // 월/연 눈금 (바닥)
-  const span=i1-i0,stepM=span<=14?1:span<=40?6:span<=84?12:24;
+  // 연도 눈금 (바닥). 월은 올리거나 눌렀을 때만 보여 준다
+  const span=i1-i0,stepY=span<=84?1:2;let noJan=true;
+  for(let m=i0;m<=i1;m++)if(months[m].endsWith("-01"))noJan=false;
   cx.textAlign="center";cx.textBaseline="top";
   for(let m=i0;m<=i1;m++){
     const mm=+months[m].slice(5);
-    if(stepM===1||(stepM===6&&(mm===1||mm===7))||(stepM===12&&mm===1)||(stepM===24&&mm===1&&(+months[m].slice(0,4))%2===0)){
+    if(mm===1?(+months[m].slice(0,4))%stepY===0:noJan&&m===i0){
       const x=-XW+2*XW*(m-i0)/span;
       cx.strokeStyle="rgba(255,255,255,.055)";line(P(x,0,-ZD),P(x,0,ZD));
       const p=P(x,0,-ZD-.06);cx.fillStyle=MUTE;
-      cx.fillText(stepM===1?months[m].slice(2):mm===1?months[m].slice(0,4):months[m].slice(2),p[0],p[1]+4);
+      cx.fillText(months[m].slice(0,4),p[0],p[1]+4);
     }
   }
   // 뒷벽 가로선 + 값
