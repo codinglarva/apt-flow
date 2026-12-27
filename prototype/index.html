@@ -282,9 +282,11 @@ function draw(){
   for(const l of labels){
     cx.textAlign="left";cx.textBaseline="middle";
     cx.font="600 12px -apple-system,'Segoe UI','Malgun Gothic',sans-serif";cx.fillStyle=l.s.color;
-    cx.fillText(l.s.name,l.x,l.y);const w=cx.measureText(l.s.name).width;
-    cx.font="11px ui-monospace,Menlo,Consolas,monospace";cx.fillStyle=l.c>=0?"#3ecf8e":"#ff6369";
-    cx.fillText(pct(l.c),l.x+w+6,l.y);
+    const NF=cx.font,PF="11px ui-monospace,Menlo,Consolas,monospace",w=cx.measureText(l.s.name).width;
+    cx.font=PF;const x=Math.min(l.x,W-6-w-6-cx.measureText(pct(l.c)).width);   // 좁은 화면에서도 캔버스 안에 둔다
+    cx.font=NF;cx.fillText(l.s.name,x,l.y);
+    cx.font=PF;cx.fillStyle=l.c>=0?"#3ecf8e":"#ff6369";
+    cx.fillText(pct(l.c),x+w+6,l.y);
   }
   // 호버: 해당 월의 세로 단면
   if(hover!=null&&tw>=1){
