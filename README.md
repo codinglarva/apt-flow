@@ -1,5 +1,7 @@
 # apt-flow
 
+화면: https://codinglarva.github.io/apt-flow/ (샘플 화면은 주소 끝에 `?sample`). main에 `prototype/`이 바뀌면 `.github/workflows/pages.yml`이 다시 배포한다.
+
 집값이 얼마나 달라졌는지 주식 차트처럼 한눈에 보는 앱. 검정 바탕과 초록 라인의 3D 차트로 **변동률과 흐름**을 먼저 보여준다.
 
 ## 프로토타입
