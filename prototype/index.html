@@ -8,7 +8,7 @@
   :root{
     --bg:#0a0a0a; --panel:#111; --line:#232323; --line2:#2e2e2e;
     --text:#ededed; --mute:#8a8a8a; --dim:#5a5a5a;
-    --green:#3ecf8e; --green-dim:rgba(62,207,142,.14); --white:#d9d9d9; --red:#ff6369;
+    --green:#3ecf8e; --green-dim:rgba(62,207,142,.14); --white:#d9d9d9; --blue:#6aa9ff; --red:#ff6369;
     --raise:#161616; --track:#1b1b1b; --line3:#3a3a3a;
     /* 모서리: 패널 10 · 컨트롤 8 · 목록 줄 6.  간격: 묶음 12 · 섹션 24.  버튼 높이: 주 조작 32 · 보조 26 */
     --xs:11px; --sm:12px; --md:13px; --lg:16px; --xl:20px; --xxl:28px;   /* 보조 · 라벨 · 본문 · 로고 · 핵심 문장 · 큰 숫자 */
@@ -100,7 +100,7 @@
   body{word-break:keep-all;overflow-wrap:break-word}
   /* 지역 순위: 변동률 순으로 세운 막대. 누르면 차트에 넣거나 뺀다 */
   .rank[hidden],h2[hidden]{display:none} .rank{display:grid;grid-auto-flow:column;gap:0 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:6px}
-  .rank button{display:grid;grid-template-columns:20px 8px 52px minmax(40px,1fr) 62px auto;align-items:center;gap:8px;background:transparent;border:0;border-radius:var(--rs);color:var(--mute);font:inherit;font-size:var(--md);padding:6px 8px;cursor:pointer;text-align:left;min-width:0}
+  .rank button{display:grid;grid-template-columns:20px 8px 76px minmax(40px,1fr) 62px auto;align-items:center;gap:8px;background:transparent;border:0;border-radius:var(--rs);color:var(--mute);font:inherit;font-size:var(--md);padding:6px 8px;cursor:pointer;text-align:left;min-width:0}
   .rank button:hover{background:var(--raise);color:var(--text)}
   .rank button.on{color:var(--text)}
   .rank .n{color:var(--dim);font-size:var(--xs);text-align:right}
@@ -110,6 +110,7 @@
   .rank .bar b{position:absolute;top:0;bottom:0;border-radius:3px}
   .rank .p{text-align:right;font-size:var(--sm);white-space:nowrap}
   .rank .w{color:var(--dim);font-size:var(--xs);text-align:right;width:128px;white-space:nowrap}
+  .rank .mv{font-size:var(--xs);margin-left:4px}
   .rank .ref{font-size:var(--xs);color:var(--dim);margin-left:3px}
   /* 움직임: 버튼 반응, 순위 막대, 섹션 등장 */
   button{transition:color .15s,background-color .15s,border-color .15s,opacity .15s,transform .1s}
@@ -119,6 +120,22 @@
   .rise{opacity:0;transform:translateY(10px)}
   .rise.in{opacity:1;transform:none;transition:opacity .4s ease,transform .4s cubic-bezier(.2,.7,.2,1)}
   @media (prefers-reduced-motion:reduce){button,.rank .bar b,.rise.in{transition:none} .rise{opacity:1;transform:none} button:active{transform:none}}
+  .focus{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:var(--gap);display:grid;gap:var(--gap)}
+  .focus[hidden],.focus [hidden]{display:none}
+  .frow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:var(--md);color:var(--mute)}
+  .frow select,.frow input{background:var(--raise);color:var(--text);border:1px solid var(--line2);border-radius:var(--rc);height:var(--h1);padding:0 8px;font:inherit;font-size:var(--md)}
+  .frow input{width:72px;text-align:right}
+  .frow b{color:var(--text);font-weight:var(--w6)}
+  .temp{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center}
+  .temp .big{font-size:var(--xl);font-weight:var(--w6);grid-row:span 3;min-width:64px}
+  .temp .t{display:grid;grid-template-columns:76px minmax(60px,200px) auto;gap:8px;align-items:center;font-size:var(--sm);color:var(--mute)}
+  .temp .bar{height:6px;border-radius:3px;background:var(--track);position:relative}
+  .temp .bar b{position:absolute;top:-2px;width:3px;height:10px;border-radius:2px;margin-left:-1px}
+  #fchart{width:100%;height:260px;display:block}
+  .fleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:var(--xs);color:var(--dim)}
+  .fleg i{display:inline-block;width:10px;height:2px;vertical-align:middle;margin-right:5px}
+  @media (max-width:760px){.temp{grid-template-columns:1fr} .temp .big{grid-row:auto} .temp .t{grid-template-columns:64px minmax(40px,1fr) auto}}
+  .note a{color:var(--green)}
   .note{font-size:var(--sm);color:var(--dim);margin-top:var(--gap)}
   @media (max-width:980px){.duo{grid-template-columns:minmax(0,1fr)} .mapstage{min-height:0;height:min(480px,112vw)}}
   @media (max-width:1100px){.stat .v{font-size:var(--xl)}}
@@ -188,6 +205,18 @@
   <h2 id="recovH">최고점 회복률</h2>
   <div class="rank" id="recov"></div>
 
+  <h2 id="focusH">지역 자세히</h2>
+  <div class="focus" id="focus">
+    <div class="frow"><label for="focusSel">지역</label><select id="focusSel"></select></div>
+    <div class="temp" id="temp"></div>
+    <div id="fwrap"><canvas id="fchart"></canvas>
+      <div class="fleg"><span><i style="background:var(--green)"></i>매매</span><span><i style="background:var(--white)"></i>전세</span><span>칠한 부분 = 매매와 전세의 벌어진 정도</span><span>아래 막대 = 월 거래량 (초록: 매매가 오른 달)</span></div></div>
+    <div class="frow" id="calc"><span>내 집 계산기</span><select id="calcY" aria-label="산 해"></select><select id="calcM" aria-label="산 달"></select><span>에</span><input id="calcAmt" type="number" min="0.1" step="0.1" value="5" aria-label="산 금액(억 원)"><span>억에 샀다면</span><span id="calcOut"></span></div>
+  </div>
+
+  <h2 id="lagH">먼저 움직인 지역</h2>
+  <div class="rank" id="lag"></div>
+
   <h2>계산 근거<span id="howH">변동률 = 끝월 지수 ÷ 시작월 지수 − 1 · 금액 = 10억 × 끝월 ÷ 시작월</span></h2>
   <div class="tablewrap"><table>
     <thead><tr><th>지역</th><th id="thA">시작월 지수</th><th id="thB">끝월 지수</th><th>계산식</th><th>기간 전체 변동</th><th>기간 내 최고점</th><th>최고점보다</th></tr></thead>
@@ -205,7 +234,9 @@ const TOKEN=n=>getComputedStyle(document.documentElement).getPropertyValue(n).tr
 const SANS=getComputedStyle(document.body).fontFamily,MONO="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const F={num:"11px "+MONO,txt:"11px "+SANS,name:"600 12px "+SANS,numB:"600 12px "+MONO};
 // data.js(scripts/fetch_rone.py가 만든 실제 R-ONE 지수)가 있으면 그것을 쓰고, 없으면 아래 가상 샘플을 쓴다.
-const REAL=(d=>d&&Array.isArray(d.months)&&d.months.length>=4&&d.regions?d:null)(window.APT_DATA);
+// 주소에 ?sample 을 붙이면 data.js가 있어도 샘플을 쓴다 (전세·드릴다운·시장 온도처럼 샘플에만 있는 기능을 보려고)
+const FORCE=/[?&]sample\b/.test(location.search);
+const REAL=FORCE?null:(d=>d&&Array.isArray(d.months)&&d.months.length>=4&&d.regions?d:null)(window.APT_DATA);
 // ───────── 샘플 데이터 (가상) ─────────
 const START=[2012,1], END=[2026,11];
 const ANCH={
@@ -251,8 +282,10 @@ const ALL=[
 if(REAL){
   for(let i=ALL.length-1;i>=0;i--){const r=REAL.regions[ALL[i].name];if(Array.isArray(r)&&r.length===N)ALL[i].raw=r;else ALL.splice(i,1)}
   const b=document.getElementById("srcBadge");b.textContent=`R-ONE 실제 지수 · ${REAL.fetched||""} 수집`;
-  document.getElementById("srcNote").textContent=`한국부동산원 R-ONE 월간 아파트 매매가격지수(통계표 ${REAL.table||"-"})입니다.`;
+  const miss=(window.KR_MAP||[]).map(d=>d.n).filter(n=>!ALL.some(s=>s.name===n));
+  document.getElementById("srcNote").innerHTML=`한국부동산원 R-ONE 월간 아파트 매매가격지수(통계표 ${REAL.table||"-"})입니다.${miss.length?" 아직 받지 못한 지역: "+miss.join(", ")+".":""} 전세·전세가율, 서울 구·경기 시군, 시장 온도는 실제 자료가 없어 <a href="?sample">샘플 데이터 화면</a>에서만 볼 수 있습니다.`;
 }
+else if(FORCE){if(window.APT_DATA)document.getElementById("srcNote").insertAdjacentHTML("beforeend",` <a href="${location.pathname}">실제 지수 화면으로</a>`)}
 else if(window.APT_DATA)document.getElementById("srcBadge").textContent="data.js를 쓸 수 없어 샘플 데이터 표시 (4개월 이상 필요)";
 // 더 들어가 보기: 서울은 구, 경기는 시군. 값은 그 시도의 흐름에 지역별 기울기와 굴곡을 더해 만든 가상의 값
 const SCOPES={kr:{name:"전국",all:ALL.slice()}};
@@ -278,6 +311,9 @@ if(!REAL){
     const a=s.raw,ph=(k++)*1.7,rent=a.map((v,m)=>Math.round((100+(a[Math.max(0,m-8)]-100)*.55+Math.sin(m/21+ph)*1.5)*100)/100);   // 전세는 매매보다 늦고 완만하게
     const base=110-a[SN-1]*.5;                                                                                                   // 많이 오른 곳일수록 전세가율이 낮다
     s.data={sale:a,rent,ratio:a.map((v,m)=>Math.round(base*(rent[m]/rent[SN-1])/(v/a[SN-1])*100)/100)};
+    const mo=m=>a[m]/a[Math.max(0,m-3)]-1,vb=600+(k*37%23)*140;                                                                  // 최근 석 달 오름폭이 클수록 거래와 매수 심리가 붙는다
+    s.data.vol=a.map((v,m)=>Math.max(50,Math.round(vb*(1+mo(m)*9)*(1+.12*Math.sin(m*1.3+ph)))));
+    s.data.sent=a.map((v,m)=>Math.round(Math.max(40,Math.min(160,100+mo(m)*700+6*Math.sin(m/5+ph)))));
     made.set(a,s.data);
   }
 }
@@ -365,7 +401,7 @@ function updateUI(){
   const lv=x=>`${x.s.name} <b>${x.a.toFixed(1)}%</b> → <b class="${x.c>=0?"up":"down"}">${x.b.toFixed(1)}%</b>`;
   if(LVL())$("lead").innerHTML=`${span} 전(${ym(months[i0])})부터 ${ym(months[i1])}까지 전세가율은 ${lv(top)}${r.length>1?" · "+lv(low):""}<span>전세가율 = 전세가 ÷ 매매가. 높을수록 매매가와 전세가의 차이가 작습니다</span>`;
   else  $("lead").innerHTML=`${span} 전(${ym(months[i0])}) ${metric==="rent"?"전세 ":""}<b>${BASE}억</b>이던 ${metric==="rent"?"집이":"아파트"}라면 ${ym(months[i1])}에는 ${lead(top)}${r.length>1?" · "+lead(low):""}<span>지수로 환산한 값이며 개별 집값과는 다를 수 있습니다</span>`;
-  drawRank();drawRecov();
+  drawRank();drawRecov();drawFocus();drawLag();
   $("howH").textContent=LVL()?"변화(%p) = 끝월 전세가율 − 시작월 전세가율":`변동률 = 끝월 지수 ÷ 시작월 지수 − 1 · 금액 = ${BASE}억 × 끝월 ÷ 시작월`;
   $("thA").textContent="시작월 "+(LVL()?"전세가율":"지수");$("thB").textContent="끝월 "+(LVL()?"전세가율":"지수");
   document.querySelector(".chip.kind").textContent=METRICS[metric].kind+" · 월간";
@@ -377,18 +413,22 @@ function updateUI(){
   document.querySelectorAll("#modes button").forEach(b=>b.classList.toggle("on",b.dataset.v===mode));
   // 고른 기간·지역을 주소에 남겨 다시 열어도 유지되게 한다
   // 끄는 동안 매번 쓰면 브라우저의 주소 변경 횟수 제한(Safari: 30초에 100번)에 걸리므로 멈춘 뒤 한 번만 쓴다
-  if(ready&&!STILL){clearTimeout(hashT);hashT=setTimeout(()=>{try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}${mode==="cum"?"":"&v="+mode}${scope==="kr"?"":"&s="+scope}${metric==="sale"?"":"&m="+metric}`)}catch(e){}},300)}
+  if(ready&&!STILL){clearTimeout(hashT);hashT=setTimeout(()=>{try{history.replaceState(null,"",`#r=${months[i0]}..${months[i1]}&g=${SERIES.map(s=>s.id).join(",")}${mode==="cum"?"":"&v="+mode}${scope==="kr"?"":"&s="+scope}${metric==="sale"?"":"&m="+metric}${focus?"&f="+focus:""}`)}catch(e){}},300)}
 }
 // 지역 순위: 끝월 값으로 모든 지역을 줄 세운다 (0을 가운데 두고 오르면 오른쪽 초록, 내리면 왼쪽 빨강)
+// 보기별로 m월의 값 (순위 변화 계산용)
+function valAt(s,m){const r=s.raw;if(mode==="cum")return chg(r[i0],r[m]);if(mode==="yoy")return chg(r[m-12],r[m]);let pk=-Infinity;for(let j=i0;j<=m;j++)pk=Math.max(pk,r[j]);return chg(pk,r[m])}
 function drawRank(){
+  const was={};ALL.filter(s=>!s.agg).map(s=>({s,c:valAt(s,i1-1)})).sort((a,b)=>b.c-a.c).forEach((x,i)=>was[x.s.id]=i+1);   // 한 달 전 순위
+  const mv=(s,n)=>{const d=was[s.id]-n;return d?`<span class="mv ${d>0?"up":"down"}" title="한 달 전 ${was[s.id]}위">${d>0?"▲":"▼"}${Math.abs(d)}</span>`:""};
   const rows=ALL.map(s=>({s,c:s.v[s.v.length-1]-B()})).sort((a,b)=>b.c-a.c),mx=Math.max(1e-9,...rows.map(x=>Math.abs(x.c)));
   const neg=rows.some(x=>x.c<0),pos=rows.some(x=>x.c>0),z=neg&&pos?50:neg?100:0,half=neg&&pos?50:100,el=document.getElementById("rank");
-  document.getElementById("rankH").innerHTML=`지역 순위<span>${when(i1)}</span>`;
+  document.getElementById("rankH").innerHTML=`지역 순위<span>${when(i1)} · ▲▼ 한 달 전보다 오르내린 순위</span>`;
   el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
   const move=!STILL&&!calm&&el.children.length,old={};
   if(move)for(const b of el.children){const r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;old[b.dataset.id]={x:r.left,y:r.top,l:q.left,w:q.width}}
   let n=0;el.innerHTML=rows.map(x=>{const w=Math.abs(x.c)/mx*half,up=x.c>=0;
-    return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.agg?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.agg?'<span class="ref">평균</span>':""}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${LVL()?"지금 "+x.s.raw[i1].toFixed(1)+"%":mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
+    return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.agg?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.agg?'<span class="ref">평균</span>':mv(x.s,n)}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${LVL()?"지금 "+x.s.raw[i1].toFixed(1)+"%":mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
   // 순위가 바뀐 줄은 이전 자리에서 새 자리로 미끄러지고, 막대는 이전 길이에서 자란다
   if(move){
     const list=[...el.children].map(b=>{const o=old[b.dataset.id],r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;return{b,o,q,dx:o?o.x-r.left:0,dy:o?o.y-r.top:0,l:q.left,w:q.width}});
@@ -406,7 +446,80 @@ function drawRecov(){
   el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
   let n=0;el.innerHTML=rows.map(x=>`<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.agg?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.agg?'<span class="ref">평균</span>':""}</span><span class="bar"><b style="left:0;width:${(x.v-lo)/(100-lo)*100}%;background:${x.pk===i1?"var(--green)":"var(--white)"}"></b></span><span class="p num ${x.pk===i1?"up":""}">${x.v.toFixed(1)}%</span><span class="w num">${x.pk===i1?"지금이 최고점":"최고점 "+ym(months[x.pk])}</span></button>`).join("");
 }
-document.getElementById("recov").onclick=document.getElementById("rank").onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
+// ───────── 지역 자세히: 시장 온도, 매매·전세·거래량, 내 집 계산기 ─────────
+let focus=null;
+const fsel=document.getElementById("focusSel"),fc=document.getElementById("fchart"),fx=fc.getContext("2d");
+const focusS=()=>ALL.find(s=>s.id===focus)||ALL.find(s=>s.main)||ALL.find(s=>s.on&&!s.agg)||ALL[0];
+const saleOf=s=>s.data?s.data.sale:s.raw;
+const clamp1=v=>Math.max(-1,Math.min(1,v));
+// 시장 온도: 가격(1년 변동 ±5%), 거래량(최근 3개월 ÷ 직전 3년 평균 ±30%), 매수 심리(100 기준 ±30)를 각각 −1~1로 바꿔 평균한다
+function heat(s,m){
+  const d=s.data,avg=(a,b)=>{let t=0;for(let j=a;j<=b;j++)t+=d.vol[j];return t/(b-a+1)};
+  const yoy=(d.sale[m]/d.sale[Math.max(0,m-12)]-1)*100,vr=(avg(Math.max(0,m-2),m)/avg(Math.max(0,m-38),Math.max(0,m-3))-1)*100,st=d.sent[m];
+  const p=[clamp1(yoy/5),clamp1(vr/30),clamp1((st-100)/30)],score=(p[0]+p[1]+p[2])/3;
+  return{yoy,vr,st,p,score,label:score>1/3?"과열":score<-1/3?"냉각":"보통"};
+}
+function drawFocus(){
+  const s=focusS(),smp=!!s.data,el=document.getElementById("focus");
+  fsel.innerHTML=ALL.map(x=>`<option value="${x.id}"${x===s?" selected":""}>${x.name}${x.agg?" (평균)":""}</option>`).join("");
+  document.getElementById("focusH").innerHTML=`지역 자세히<span>${s.name} · ${ym(months[i0])} → ${ym(months[i1])}${smp?" · 거래량과 매수 심리도 가상의 값":""}</span>`;
+  const tp=document.getElementById("temp"),fw=document.getElementById("fwrap");tp.hidden=fw.hidden=!smp;
+  if(smp){
+    const h=heat(s,i1),col=h.label==="과열"?"var(--red)":h.label==="냉각"?"var(--blue)":"var(--text)";
+    const row=(n,v,t)=>`<div class="t"><span>${n}</span><span class="bar"><b style="left:${(v+1)*50}%;background:${col}"></b></span><span class="num">${t}</span></div>`;
+    tp.innerHTML=`<div class="big" style="color:${col}" title="세 항목을 −1~1로 바꿔 평균한 값 ${h.score.toFixed(2)} · 0.33보다 크면 과열, −0.33보다 작으면 냉각">${h.label}</div>`+row("가격",h.p[0],`1년 전보다 ${(h.yoy>=0?"+":"")+h.yoy.toFixed(1)}%`)+row("거래량",h.p[1],`평소보다 ${(h.vr>=0?"+":"")+h.vr.toFixed(0)}%`)+row("매수 심리",h.p[2],`${h.st} · 100 넘으면 살 사람이 많음`);
+    drawFChart(s);
+  }
+  drawCalc();
+}
+function drawFChart(s){
+  const r=fit(fc),w=r.width,h=r.height;if(!w)return;DPR=Math.min(window.devicePixelRatio||1,2);
+  fx.setTransform(DPR,0,0,DPR,0,0);fx.clearRect(0,0,w,h);
+  const d=s.data,L=56,Rr=92,T=10,VH=Math.round(h*.24),PB=h-VH-26,n=i1-i0;
+  const sv=[],rv=[];for(let m=i0;m<=i1;m++){sv.push(d.sale[m]/d.sale[i0]*100-100);rv.push(d.rent[m]/d.rent[i0]*100-100)}
+  let lo=Math.min(0,...sv,...rv),hi=Math.max(0,...sv,...rv);const pad=(hi-lo||1)*.08;lo-=pad;hi+=pad;
+  const X=k=>L+(w-L-Rr)*k/n,Y=v=>T+(PB-T)*(1-(v-lo)/(hi-lo));
+  fx.font=F.num;fx.textBaseline="middle";fx.textAlign="right";
+  const st=niceStep(hi-lo);for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){fx.strokeStyle=Math.abs(v)<1e-9?"rgba(255,255,255,.22)":"rgba(255,255,255,.06)";fx.beginPath();fx.moveTo(L,Y(v));fx.lineTo(w-Rr,Y(v));fx.stroke();fx.fillStyle=DIM;fx.fillText((v>0?"+":"")+Math.round(v*10)/10+"%",L-8,Y(v))}
+  fx.beginPath();sv.forEach((v,k)=>k?fx.lineTo(X(k),Y(v)):fx.moveTo(X(k),Y(v)));for(let k=n;k>=0;k--)fx.lineTo(X(k),Y(rv[k]));fx.closePath();fx.fillStyle="rgba(62,207,142,.13)";fx.fill();
+  for(const[v,c]of[[rv,"#d9d9d9"],[sv,GREEN]]){fx.beginPath();v.forEach((y,k)=>k?fx.lineTo(X(k),Y(y)):fx.moveTo(X(k),Y(y)));fx.strokeStyle=c;fx.lineWidth=1.6;fx.lineJoin="round";fx.stroke()}
+  fx.lineWidth=1;fx.textAlign="left";
+  let ya=Y(sv[n]),yb=Y(rv[n]);if(Math.abs(ya-yb)<14){const mid=(ya+yb)/2,up=ya<=yb?-7:7;ya=mid+up;yb=mid-up}
+  fx.fillStyle=GREEN;fx.fillText("매매 "+(sv[n]>=0?"+":"")+sv[n].toFixed(1)+"%",w-Rr+8,ya);fx.fillStyle="#d9d9d9";fx.fillText("전세 "+(rv[n]>=0?"+":"")+rv[n].toFixed(1)+"%",w-Rr+8,yb);
+  const vm=Math.max(...d.vol.slice(i0,i1+1)),bw=Math.max(1,(w-L-Rr)/(n+1)*.7),VB=h-18;
+  for(let m=i0;m<=i1;m++){const bh=d.vol[m]/vm*VH;fx.fillStyle=m&&d.sale[m]>=d.sale[m-1]?"rgba(62,207,142,.55)":"rgba(255,107,107,.5)";fx.fillRect(X(m-i0)-bw/2,VB-bh,bw,bh)}
+  fx.fillStyle=DIM;fx.textAlign="right";fx.fillText(vm.toLocaleString()+"건",L-8,VB-VH+4);
+  fx.textBaseline="alphabetic";fx.textAlign="left";fx.fillText(months[i0],L,h-3);fx.textAlign="right";fx.fillText(months[i1],w-Rr,h-3);
+}
+// 내 집 계산기: 산 달과 끝월의 매매지수 비율을 산 금액에 곱한다
+const cY=document.getElementById("calcY"),cM=document.getElementById("calcM"),cA=document.getElementById("calcAmt");
+cY.innerHTML=[...new Set(months.map(m=>m.slice(0,4)))].map(y=>`<option>${y}</option>`).join("");
+cM.innerHTML=[...Array(12)].map((_,i)=>`<option value="${String(i+1).padStart(2,"0")}">${i+1}월</option>`).join("");
+cY.value=months[Math.max(0,N-61)].slice(0,4);cM.value=months[Math.max(0,N-61)].slice(5);
+function drawCalc(){
+  const s=focusS(),a=saleOf(s),out=document.getElementById("calcOut"),amt=parseFloat(cA.value);
+  let m=months.indexOf(cY.value+"-"+cM.value);
+  if(m<0){m=cY.value===months[0].slice(0,4)?0:N-1;cM.value=months[m].slice(5)}                    // 자료가 없는 달은 그 해의 가까운 달로
+  if(m>i1){out.textContent=`${ym(months[i1])}보다 뒤라서 계산할 수 없습니다`;return}
+  if(!(amt>0)){out.textContent="금액을 넣어 주세요";return}
+  const now=amt*a[i1]/a[m],c=(a[i1]/a[m]-1)*100;
+  out.innerHTML=`${ym(months[i1])} ${s.name} 흐름으로는 <b>${won(now)}</b> <span class="num ${c>=0?"up":"down"}">${(c>=0?"+":"")+c.toFixed(2)}%</span> <span style="color:var(--dim);font-size:var(--sm)">매매지수로 환산한 값이며 실제 시세가 아닙니다</span>`;
+}
+fsel.onchange=()=>{focus=fsel.value;updateUI()};
+cY.onchange=cM.onchange=cA.oninput=drawCalc;
+// ───────── 먼저 움직인 지역: 기준 지역의 석 달 변동과 가장 닮은 시차를 찾는다 ─────────
+function drawLag(){
+  const el=document.getElementById("lag"),hd=document.getElementById("lagH");
+  const ref=scope==="kr"?ALL.find(s=>s.main)||ALL.find(s=>s.agg):ALL.find(s=>s.agg),MAXL=12,a0=Math.max(i0,3),len=i1-a0+1;
+  if(!ref||len<36+MAXL){el.hidden=true;hd.innerHTML=`먼저 움직인 지역<span>기간이 4년보다 짧으면 계산하지 않습니다</span>`;return}
+  el.hidden=false;hd.innerHTML=`먼저 움직인 지역<span>${ref.name}의 석 달 변동과 가장 닮은 시차 (앞뒤 ${MAXL}개월 안) · 닮은 정도 1이면 똑같이 움직임</span>`;
+  const d=(s,m)=>chg(s.raw[m-3],s.raw[m]);
+  const corr=(s,L)=>{let n=0,sx=0,sy=0,xx=0,yy=0,xy=0;for(let m=a0+MAXL;m<=i1-MAXL;m++){const x=d(ref,m),y=d(s,m+L);n++;sx+=x;sy+=y;xx+=x*x;yy+=y*y;xy+=x*y}const v=(xx-sx*sx/n)*(yy-sy*sy/n);return v>0?(xy-sx*sy/n)/Math.sqrt(v):0};
+  const rows=ALL.filter(s=>s!==ref&&!s.agg).map(s=>{let best=0,bc=-2;for(let L=-MAXL;L<=MAXL;L++){const c=corr(s,L);if(c>bc+1e-9){bc=c;best=L}}return{s,L:best,c:bc}}).sort((a,b)=>a.L-b.L||b.c-a.c);
+  el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
+  el.innerHTML=rows.map(x=>`<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n"></span><i style="background:${x.s.color}"></i><span>${x.s.name}</span><span class="bar"><b style="left:${x.L<0?50+x.L/MAXL*50:50}%;width:${Math.max(1.5,Math.abs(x.L)/MAXL*50)}%;background:${x.L<0?"var(--green)":x.L>0?"var(--white)":"var(--dim)"}"></b></span><span class="p num">${x.L<0?-x.L+"개월 먼저":x.L>0?x.L+"개월 늦게":"같이"}</span><span class="w num">닮은 정도 ${x.c.toFixed(2)}</span></button>`).join("");
+}
+document.getElementById("lag").onclick=document.getElementById("recov").onclick=document.getElementById("rank").onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
 // 좁은 화면에서는 로고 줄은 흘려보내고 보기·기간·재생 줄만 위에 붙인다
 function stickTop(){const h=document.querySelector("header"),m=document.getElementById("modes");h.style.top=matchMedia("(max-width:760px)").matches?-(m.getBoundingClientRect().top-h.getBoundingClientRect().top-8)+"px":""}
 let hashT=0;
@@ -415,6 +528,7 @@ function restore(){
   const q=new URLSearchParams(location.hash.slice(1)),r=(q.get("r")||"").split(".."),g=(q.get("g")||"").split(",");
   if(SCOPES[q.get("s")])setScope(q.get("s"),true);
   if(METRICS[q.get("m")]&&q.get("m")!=="sale")setMetric(q.get("m"),true);
+  if(ALL.some(s=>s.id===q.get("f")))focus=q.get("f");
   if(ALL.some(s=>g.includes(s.id))){ALL.forEach(s=>s.on=g.includes(s.id));layout()}
   if(MODES[q.get("v")]&&(q.get("v")!=="yoy"||N>=16))mode=q.get("v");
   const a=months.indexOf(r[0]),b=months.indexOf(r[1]);
@@ -426,7 +540,7 @@ function restore(){
 const cv=document.getElementById("scene"),cx=cv.getContext("2d");
 let W=0,H=0,DPR=1;
 function fit(c){const r=c.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);c.width=r.width*DPR;c.height=r.height*DPR;return r}
-function resize(){stickTop();const r=fit(cv);W=r.width;H=r.height;fitScene();const m=fit(mc);MW=m.width;MH=m.height;drawBrush();invalidate()}
+function resize(){stickTop();const r=fit(cv);W=r.width;H=r.height;fitScene();const m=fit(mc);MW=m.width;MH=m.height;drawBrush();if(ready&&focusS().data)drawFChart(focusS());invalidate()}
 const XW=1.55,ZD=.95;let YH=1.1;
 function P(x,y,z){
   y-=YH*.5;
@@ -645,7 +759,7 @@ function setMetric(k,quiet){
 }
 // 보는 범위를 바꾼다: 지역 목록과 지도를 통째로 갈아 끼운다
 function setScope(k,quiet){
-  scope=k;const S=SCOPES[k];ALL.length=0;ALL.push(...S.all);MAP.length=0;MAP.push(...S.map);MAP.forEach(r=>r.h=0);layout();
+  scope=k;focus=null;const S=SCOPES[k];ALL.length=0;ALL.push(...S.all);MAP.length=0;MAP.push(...S.map);MAP.forEach(r=>r.h=0);layout();
   document.querySelectorAll("#scopes button").forEach(b=>b.classList.toggle("on",b.dataset.s===k));
   if(quiet)return;
   mhover=null;mapTip(null);hover=null;tip.style.display="none";
@@ -948,7 +1062,7 @@ if(!STILL&&!calm&&"IntersectionObserver" in window){
   // 첫 화면에 보이는 섹션만 위에서부터 차례로, 스크롤로 만나는 섹션은 지연 없이
   let first=true;
   const io=new IntersectionObserver(es=>{let k=0;es.forEach(x=>{if(x.isIntersecting){x.target.style.transitionDelay=first?k++*70+"ms":"0ms";x.target.classList.add("in");io.unobserve(x.target)}});first=false});
-  document.querySelectorAll(".lead,.stats,.tools,.duo,.wrap>h2,.rank,.tablewrap,.note").forEach(e=>{e.classList.add("rise");io.observe(e)});
+  document.querySelectorAll(".lead,.stats,.tools,.duo,.wrap>h2,.rank,.focus,.tablewrap,.note").forEach(e=>{e.classList.add("rise");io.observe(e)});
 }
 invalidate();
 </script>
