@@ -73,7 +73,7 @@
   <header>
     <div class="logo"><i></i>집값 흐름</div>
     <span class="chip">아파트 매매가격지수 · 월간</span>
-    <span class="chip warn">샘플 데이터 (실제 값 아님)</span>
+    <span class="chip warn" id="srcBadge">샘플 데이터 (실제 값 아님)</span>
     <div class="sp"></div>
     <div class="seg" id="presets">
       <button data-y="1">1년</button><button data-y="3">3년</button><button data-y="5" class="on">5년</button><button data-y="10">10년</button><button data-y="0">전체</button>
@@ -105,10 +105,13 @@
     <thead><tr><th>지역</th><th>기준월 원지수</th><th>끝월 원지수</th><th>계산식</th><th>누적 변동률</th></tr></thead>
     <tbody id="verify"></tbody>
   </table>
-  <div class="note">이 화면의 숫자는 흐름을 보여주기 위해 만든 가상의 지수입니다. 실제 버전에서는 한국부동산원 R-ONE 월간 아파트 매매가격지수로 바꿉니다. 지수는 시세 흐름을 나타내는 값이며 개별 실거래 가격이 아닙니다.</div>
+  <div class="note" id="srcNote">이 화면의 숫자는 흐름을 보여주기 위해 만든 가상의 지수입니다. 실제 버전에서는 한국부동산원 R-ONE 월간 아파트 매매가격지수로 바꿉니다. 지수는 시세 흐름을 나타내는 값이며 개별 실거래 가격이 아닙니다.</div>
 </div>
 
+<script src="data.js" onerror="void 0"></script>
 <script>
+// data.js(scripts/fetch_rone.py가 만든 실제 R-ONE 지수)가 있으면 그것을 쓰고, 없으면 아래 가상 샘플을 쓴다.
+const REAL=(d=>d&&Array.isArray(d.months)&&d.months.length>12&&d.regions?d:null)(window.APT_DATA);
 // ───────── 샘플 데이터 (가상) ─────────
 const START=[2012,1], END=[2026,11];
 const ANCH={
@@ -116,11 +119,12 @@ const ANCH={
   nat:[["2012-01",78],["2013-08",77],["2015-01",80],["2017-01",84],["2018-09",85],["2019-06",83],["2020-01",85],["2021-06",100],["2022-05",106],["2022-12",97],["2023-05",93],["2024-01",93.5],["2025-01",93.5],["2025-12",94],["2026-11",95]]
 };
 const mi=s=>{const[y,m]=s.split("-").map(Number);return (y-START[0])*12+(m-START[1])};
-const N=(END[0]-START[0])*12+(END[1]-START[1])+1;
-const months=[...Array(N)].map((_,i)=>{const t=START[1]-1+i;return `${START[0]+Math.floor(t/12)}-${String(t%12+1).padStart(2,"0")}`});
+const SN=(END[0]-START[0])*12+(END[1]-START[1])+1;
+const N=REAL?REAL.months.length:SN;
+const months=REAL?REAL.months:[...Array(N)].map((_,i)=>{const t=START[1]-1+i;return `${START[0]+Math.floor(t/12)}-${String(t%12+1).padStart(2,"0")}`});
 function build(anch,seed){
   let s=seed;const rnd=()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296-.5};
-  const out=new Array(N);
+  const out=new Array(SN);
   for(let k=0;k<anch.length-1;k++){
     const a=mi(anch[k][0]),b=mi(anch[k+1][0]),va=anch[k][1],vb=anch[k+1][1];
     for(let i=a;i<=b;i++){const t=(i-a)/(b-a),e=t*t*(3-2*t);out[i]=va+(vb-va)*e+(i>a&&i<b?rnd()*.35:0)}
@@ -129,7 +133,7 @@ function build(anch,seed){
 }
 const RS=build(ANCH.seoul,7),RN=build(ANCH.nat,19);
 // 나머지 지역은 서울·전국 흐름을 섞고 지역별 굴곡을 더해 만든 가상의 값
-const mix=(w,amp,ph,drift)=>RN.map((v,i)=>Math.round((v*(1-w)+RS[i]*w+Math.sin(i/17+ph)*amp+drift*i/N)*100)/100);
+const mix=(w,amp,ph,drift)=>RN.map((v,i)=>Math.round((v*(1-w)+RS[i]*w+Math.sin(i/17+ph)*amp+drift*i/SN)*100)/100);
 const ALL=[
   {id:"seoul",name:"서울",rgb:"62,207,142",raw:RS,on:true,main:true},
   {id:"gg",name:"경기",rgb:"134,239,172",raw:mix(.55,1.6,1,-1),on:true},
@@ -139,6 +143,11 @@ const ALL=[
   {id:"dg",name:"대구",rgb:"110,120,140",raw:mix(0,2.6,5.2,-9),on:false},
   {id:"nat",name:"전국",rgb:"217,217,217",raw:RN,on:true},
 ];
+if(REAL){
+  for(let i=ALL.length-1;i>=0;i--){const r=REAL.regions[ALL[i].name];if(Array.isArray(r)&&r.length===N)ALL[i].raw=r;else ALL.splice(i,1)}
+  const b=document.getElementById("srcBadge");b.textContent=`R-ONE 실제 지수 · ${REAL.fetched||""} 수집`;
+  document.getElementById("srcNote").textContent=`한국부동산원 R-ONE 월간 아파트 매매가격지수(통계표 ${REAL.table||"-"})입니다. 지수는 시세 흐름을 나타내는 값이며 개별 실거래 가격이 아닙니다.`;
+}
 ALL.forEach(s=>s.color=`rgb(${s.rgb})`);
 let SERIES=[];
 function layout(){
@@ -148,7 +157,7 @@ function layout(){
 layout();
 
 // ───────── 상태 ─────────
-let i0=N-1-60,i1=N-1;                 // 선택 구간 (월 인덱스)
+let i0=Math.max(0,N-1-60),i1=N-1;                 // 선택 구간 (월 인덱스)
 const K=140;                           // 화면 샘플 수
 let cur=null,from=null,to=null,tw=1,reveal=0;
 let yaw=-.4,pitch=.3,zoom=1,auto=true,hover=null;
@@ -337,7 +346,7 @@ cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 cv.addEventListener("pointerleave",()=>{if(!dragging){hover=null;tip.style.display="none"}});
 cv.addEventListener("wheel",e=>{e.preventDefault();auto=false;zoom=Math.max(.65,Math.min(1.9,zoom*(e.deltaY>0?.94:1.06)))},{passive:false});
 document.getElementById("reset").onclick=()=>{yaw=DEF.yaw;pitch=DEF.pitch;zoom=DEF.zoom;auto=true};
-document.getElementById("presets").onclick=e=>{const y=e.target.dataset&&e.target.dataset.y;if(y==null)return;setRange(+y?N-1-y*12:0,N-1)};
+document.getElementById("presets").onclick=e=>{const y=e.target.dataset&&e.target.dataset.y;if(y==null)return;setRange(+y?Math.max(0,N-1-y*12):0,N-1)};
 
 // ───────── 기간 브러시 ─────────
 const bc=document.getElementById("brush"),bx=bc.getContext("2d");
