@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""한국부동산원 R-ONE 월간 아파트 매매가격지수를 받아 prototype/data.js로 저장한다.
+
+사용법:  RONE_API_KEY=발급받은키 python3 scripts/fetch_rone.py [--table 통계표ID]
+
+- 표준 라이브러리만 쓴다. 인증키는 환경변수로만 받고 파일에 남기지 않는다.
+- 통계표 ID는 개편 때 바뀔 수 있어 이름으로 찾는다. 후보가 하나로 좁혀지지 않으면
+  후보 목록을 보여주고 멈추므로, 그중 하나를 --table로 지정해 다시 실행한다.
+- 호출 사이에 쉬어 가며 받는다 (통계표 목록 1~수 회, 항목 1회, 지역당 1~2회).
+- R-ONE은 짧은 시간에 여러 번 호출하면 한동안 연결을 거부한다. 받은 응답은 그날 동안
+  scripts/.cache에 남기므로, 중간에 끊기면 시간을 두고 다시 실행해 남은 부분만 받는다.
+"""
+import argparse, hashlib, json, os, re, sys, time, urllib.parse, urllib.request
+from datetime import date
+
+BASE = "https://www.reb.or.kr/r-one/openapi/"
+REGIONS = ["서울", "경기", "인천", "세종", "부산", "대구", "전국"]
+PAUSE = 5.0  # 호출 간격(초)
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
+
+
+def http_get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "apt-flow/0.1"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def rows(get, key, endpoint, **query):
+    """한 엔드포인트의 모든 페이지를 모은다. 오늘 이미 받은 응답은 캐시에서 읽는다."""
+    tag = hashlib.sha1(json.dumps([endpoint, query], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+    cache = os.path.join(CACHE, f"{date.today().isoformat()}_{endpoint}_{tag}.json") if CACHE else None
+    if cache and os.path.exists(cache):
+        with open(cache, encoding="utf-8") as f:
+            return json.load(f)
+    out, size = [], 1000
+    for page in range(1, 200):
+        q = {"KEY": key, "Type": "json", "pIndex": page, "pSize": size, **query}
+        j = get(BASE + endpoint + ".do?" + urllib.parse.urlencode(q))
+        res = j.get("RESULT")
+        if res and res.get("CODE") != "INFO-000":
+            if res.get("CODE") == "INFO-200":  # 데이터 없음
+                break
+            raise SystemExit(f"R-ONE 오류 ({endpoint}): {res.get('CODE')} {res.get('MESSAGE')}")
+        got = (j.get(endpoint) or [{}, {}])[1].get("row", [])
+        out += got
+        if len(got) < size:
+            break
+        time.sleep(PAUSE)
+    time.sleep(PAUSE)
+    if cache:
+        os.makedirs(CACHE, exist_ok=True)
+        with open(cache, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False)
+    return out
+
+
+def find_table(tables):
+    """월간·아파트·매매가격지수 통계표 후보."""
+    hits = [
+        t for t in tables
+        if t.get("DTACYCLE_CD") == "MM"
+        and "매매가격지수" in t.get("STATBL_NM", "")
+        and "아파트" in t.get("STATBL_NM", "")
+        and not re.search(r"실거래|규모|연령|가격대|계절|중위|평균", t["STATBL_NM"])
+    ]
+    return hits
+
+
+def pick_regions(items):
+    """분류 항목에서 지역 → 분류 ID. 같은 이름이 여럿이면 경로가 가장 짧은 것."""
+    best = {}
+    for i in items:
+        if i.get("ITM_TAG") != "분류":
+            continue
+        full = i.get("ITM_FULLNM") or i.get("ITM_NM") or ""
+        name = full.split(">")[-1].strip()
+        if name in REGIONS and (name not in best or len(full) < best[name][0]):
+            best[name] = (len(full), i["ITM_ID"])
+    return {k: v[1] for k, v in best.items()}
+
+
+def pick_item(items):
+    vals = [i for i in items if i.get("ITM_TAG") != "분류"]
+    for i in vals:
+        if "지수" in i.get("ITM_NM", ""):
+            return i
+    return vals[0] if vals else None
+
+
+def build(series):
+    """지역별 {YYYY-MM: 값}을 모든 지역에 값이 있는 연속 구간으로 맞춘다."""
+    common = set.intersection(*(set(m for m, v in s.items() if v is not None) for s in series.values()))
+    if not common:
+        raise SystemExit("모든 지역에 공통으로 값이 있는 월이 없습니다.")
+    months = sorted(common)
+    # 끝에서부터 빈 달 없이 이어지는 구간만 쓴다
+    def nxt(m):
+        y, mo = int(m[:4]), int(m[5:])
+        return f"{y + mo // 12}-{mo % 12 + 1:02d}"
+    start = len(months) - 1
+    while start > 0 and nxt(months[start - 1]) == months[start]:
+        start -= 1
+    months = months[start:]
+    return months, {r: [round(float(s[m]), 2) for m in months] for r, s in series.items()}
+
+
+def collect(get, key, table=None):
+    if not table:
+        tables = rows(get, key, "SttsApiTbl")
+        hits = find_table(tables)
+        if len(hits) != 1:
+            print("통계표를 하나로 정하지 못했습니다. --table로 지정해 주세요. 후보:", file=sys.stderr)
+            for t in hits or [t for t in tables if "매매가격지수" in t.get("STATBL_NM", "")]:
+                print(f"  {t['STATBL_ID']}  [{t.get('DTACYCLE_CD')}] {t['STATBL_NM']}", file=sys.stderr)
+            raise SystemExit(2)
+        table, table_name = hits[0]["STATBL_ID"], hits[0]["STATBL_NM"]
+    else:
+        table_name = table
+    items = rows(get, key, "SttsApiTblItm", STATBL_ID=table)
+    regions, item = pick_regions(items), pick_item(items)
+    missing = [r for r in REGIONS if r not in regions]
+    if missing:
+        raise SystemExit(f"통계표 {table}에서 지역을 찾지 못함: {', '.join(missing)}")
+    series = {}
+    for name in REGIONS:
+        q = {"STATBL_ID": table, "DTACYCLE_CD": "MM", "CLS_ID": regions[name]}
+        if item:
+            q["ITM_ID"] = item["ITM_ID"]
+        s = {}
+        for r in rows(get, key, "SttsApiTblData", **q):
+            t = re.sub(r"\D", "", str(r.get("WRTTIME_IDTFR_ID", "")))
+            if len(t) == 6 and r.get("DTA_VAL") is not None:
+                s[f"{t[:4]}-{t[4:]}"] = r["DTA_VAL"]
+        if not s:
+            raise SystemExit(f"{name}: 받은 값이 없습니다.")
+        series[name] = s
+        print(f"{name}: {len(s)}개월 ({min(s)} ~ {max(s)})", file=sys.stderr)
+    months, regs = build(series)
+    return {
+        "source": "한국부동산원 R-ONE",
+        "table": table,
+        "tableName": table_name,
+        "item": item.get("ITM_NM") if item else None,
+        "fetched": date.today().isoformat(),
+        "months": months,
+        "regions": regs,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--table", help="통계표 ID (생략하면 이름으로 찾는다)")
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "prototype", "data.js"))
+    a = ap.parse_args()
+    key = os.environ.get("RONE_API_KEY", "").strip()
+    if not key:
+        raise SystemExit("RONE_API_KEY 환경변수에 R-ONE 인증키를 넣어 주세요.")
+    try:
+        data = collect(http_get, key, a.table)
+    except OSError as e:  # 인증키가 URL에 들어 있으므로 오류 문구에서 가린다
+        raise SystemExit("R-ONE 접속 실패: " + str(e).replace(key, "***") + "\n받은 부분은 scripts/.cache에 남겼습니다. 시간을 두고 다시 실행하세요.")
+    with open(a.out, "w", encoding="utf-8") as f:
+        f.write("// scripts/fetch_rone.py가 만든 파일. 손으로 고치지 않는다.\n")
+        f.write("window.APT_DATA=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
+    print(f"저장: {os.path.normpath(a.out)} ({data['months'][0]} ~ {data['months'][-1]}, {len(data['months'])}개월)", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
