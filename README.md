@@ -33,3 +33,11 @@ RONE_API_KEY=발급받은키 python3 scripts/fetch_rone.py
 [R-ONE 인증키](https://www.reb.or.kr/r-one/portal/openapi/openApiActKeyPage.do)로 월간 아파트 매매가격지수(서울·경기·인천·세종·부산·대구·전국)를 받아 `prototype/data.js`를 만든다. 이 파일이 있으면 화면이 샘플 대신 실제 지수를 쓴다.
 
 R-ONE은 짧은 시간에 여러 번 호출하면 한동안 연결을 거부한다. 스크립트는 호출 사이에 쉬고, 받은 응답을 그달 동안 `scripts/.cache`에 남긴다. 그달에 새 지수가 공표된 뒤에는 `--refresh`로 새로 받는다. 중간에 끊기면 시간을 두고 다시 실행하면 남은 부분만 받는다.
+
+### 주간 지수
+
+```
+RONE_API_KEY=발급받은키 python3 scripts/fetch_weekly.py 용산구
+```
+
+주간 매매가격지수(`T244183132827305`)를 지역마다 한 번씩 호출해 `prototype/weekly.js`를 만든다. 이 파일에 있는 지역만 화면의 "주간 흐름"에 나온다. `--cached`를 붙이면 호출 없이 받아 둔 응답으로 다시 만든다.
