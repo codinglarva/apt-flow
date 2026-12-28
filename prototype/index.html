@@ -79,7 +79,7 @@
   .hint b{color:var(--text);font-size:var(--md);font-weight:var(--w5)}
   .reset{position:absolute;right:12px;top:10px;background:transparent;border:1px solid var(--line2);color:var(--mute);border-radius:var(--rc);font-size:var(--sm);height:var(--h2);padding:0 9px;cursor:pointer;font-family:inherit}
   .reset:hover{color:var(--text)}
-  #tip,#mtip{position:absolute;pointer-events:none;background:rgba(10,10,10,.92);border:1px solid var(--line2);border-radius:var(--rc);padding:9px 11px;font-size:var(--sm);min-width:170px;display:none;backdrop-filter:blur(6px)}
+  #tip,#mtip,#wkTip{position:absolute;pointer-events:none;background:rgba(10,10,10,.92);border:1px solid var(--line2);border-radius:var(--rc);padding:9px 11px;font-size:var(--sm);min-width:170px;display:none;backdrop-filter:blur(6px)}
   .tip .m{color:var(--mute);margin-bottom:6px}
   .tip .r{display:flex;justify-content:space-between;gap:14px;white-space:nowrap}
   .tip .r>span:first-child{display:flex;align-items:center;gap:6px}
@@ -138,6 +138,10 @@
   #fchart{width:100%;height:260px;display:block}
   .fleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:var(--xs);color:var(--dim)}
   .fleg i{display:inline-block;width:10px;height:2px;vertical-align:middle;margin-right:5px}
+  .wkstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 16px}
+  .wkstats div{font-size:var(--sm);color:var(--mute)} .wkstats b{display:block;font-size:var(--lg);font-weight:var(--w6);margin-top:2px}
+  #wkwrap{position:relative} #wkc{width:100%;height:280px;display:block;touch-action:pan-y}
+  @media (max-width:760px){.wkstats{grid-template-columns:repeat(2,1fr)} #wkc{height:220px}}
   @media (max-width:760px){.temp{grid-template-columns:1fr} .temp .big{grid-row:auto} .temp .t{grid-template-columns:64px minmax(40px,1fr) auto}}
   .note a{color:var(--green)}
   .note{font-size:var(--sm);color:var(--dim);margin-top:var(--gap)}
@@ -218,6 +222,14 @@
     <div class="frow" id="calc"><span>내 집 계산기</span><select id="calcY" aria-label="산 해"></select><select id="calcM" aria-label="산 달"></select><span>에</span><input id="calcAmt" type="number" min="0.1" step="0.1" value="5" aria-label="산 금액(억 원)"><span>억에 샀다면</span><span id="calcOut"></span></div>
   </div>
 
+  <h2 id="wkH" hidden>주간 흐름</h2>
+  <div class="focus" id="wk" hidden>
+    <div class="frow"><select id="wkSel" aria-label="지역"></select>
+      <div class="seg" id="wkP"><button data-w="13">3개월</button><button data-w="26">6개월</button><button data-w="52" class="on">1년</button><button data-w="156">3년</button><button data-w="0">전체</button></div></div>
+    <div class="wkstats" id="wkStats"></div>
+    <div id="wkwrap"><canvas id="wkc"></canvas><div id="wkTip" class="tip"></div></div>
+  </div>
+
   <h2 id="lagH">먼저 움직인 지역</h2>
   <div class="rank" id="lag"></div>
 
@@ -230,6 +242,7 @@
 </div>
 
 <script src="data.js" onerror="void 0"></script>
+<script src="weekly.js" onerror="void 0"></script>
 <script src="map.js" onerror="void 0"></script>
 <script>
 // 캔버스도 CSS 변수의 색을 쓴다
@@ -574,7 +587,7 @@ function fit(c){
   if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   return c._r;
 }
-function resize(){for(const c of document.querySelectorAll("canvas"))c._r=null;mapKey=null;stickTop();const r=fit(cv);W=r.width;H=r.height;fitScene();const m=fit(mc);MW=m.width;MH=m.height;drawBrush();if(ready&&focusS().data)drawFChart(focusS());invalidate()}
+function resize(){for(const c of document.querySelectorAll("canvas"))c._r=null;mapKey=null;stickTop();const r=fit(cv);W=r.width;H=r.height;fitScene();const m=fit(mc);MW=m.width;MH=m.height;drawBrush();if(ready&&focusS().data)drawFChart(focusS());drawWeekly();invalidate()}
 const XW=1.55,ZD=.95;let YH=1.1;
 function P(x,y,z){
   y-=YH*.5;
@@ -1126,6 +1139,55 @@ window.addEventListener("resize",resize);
 if("ResizeObserver" in window){
   const ro=new ResizeObserver(es=>{if(es.some(e=>{const r=e.target._r,b=e.contentRect;return ready&&(!r||Math.abs(r.width-b.width)>.5||Math.abs(r.height-b.height)>.5)}))resize()});
   document.querySelectorAll("canvas").forEach(c=>ro.observe(c));
+}
+// ───────── 주간 흐름: 주간 지수를 받은 지역만. 월간 화면의 기간과 따로 움직인다 ─────────
+const WK=REAL&&window.APT_WEEKLY&&window.APT_WEEKLY.regions||{},wkc=document.getElementById("wkc"),wkx=wkc.getContext("2d"),wkTip=document.getElementById("wkTip"),wkSel=document.getElementById("wkSel");
+let wkSpan=52,wkHover=-1,wkGeo=null;
+const wkDay=d=>{const[y,m,dd]=d.split("-");return`${y}년 ${+m}월 ${+dd}일`};
+// 쉬는 주가 있어 칸 수가 아니라 날짜로 k주 전을 찾는다 (그날이 없으면 그 앞 주). 선의 가로 위치도 날짜를 따른다
+const wkBack=(d,k)=>{const t=Date.parse(d.weeks[d.weeks.length-1])-k*6048e5;let i=d.weeks.length-1;while(i>0&&Date.parse(d.weeks[i])>t)i--;return Date.parse(d.weeks[i])>t?-1:i};
+const wkPct=v=>(v>=0?"+":"")+v.toFixed(2)+"%";
+function drawWeekly(){
+  const d=WK[wkSel.value];if(!d)return;
+  const n=d.v.length,a=wkSpan?Math.max(0,wkBack(d,wkSpan)):0,last=d.v[n-1];
+  document.getElementById("wkH").innerHTML=`주간 흐름<span>${wkSel.value}, ${wkDay(d.weeks[a])} → ${wkDay(d.weeks[n-1])}, 한국부동산원 주간 매매가격지수 (월요일 기준)</span>`;
+  document.getElementById("wkStats").innerHTML=[[1,"지난주보다"],[4,"4주 전보다"],[12,"12주 전보다"],[52,"1년 전보다"]].map(([k,t])=>{const i=wkBack(d,k);if(i<0)return"";const c=last/d.v[i]*100-100,gap=Math.round((Date.parse(d.weeks[n-1])-Date.parse(d.weeks[i]))/6048e5);if(k===1&&gap>1)t=gap+"주 전보다";return`<div>${t}<b class="num ${c>=0?"up":"down"}">${wkPct(c)}</b></div>`}).join("");
+  const r=fit(wkc),w=r.width,h=r.height;if(!w)return;
+  wkx.setTransform(DPR,0,0,DPR,0,0);wkx.clearRect(0,0,w,h);
+  const L=56,Rr=76,T=12,B=h-24,m=n-1-a,val=k=>d.v[a+k]/d.v[a]*100-100;
+  let lo=0,hi=0;for(let k=0;k<=m;k++){const v=val(k);if(v<lo)lo=v;if(v>hi)hi=v}
+  const pad=(hi-lo||1)*.1;lo-=pad;hi+=pad;
+  const ts=k=>Date.parse(d.weeks[a+k]),t0=ts(0),tw=ts(m)-t0||1,X=k=>L+(w-L-Rr)*(ts(k)-t0)/tw,Y=v=>T+(B-T)*(1-(v-lo)/(hi-lo));wkGeo={L,Rr,w,m,a,X,Y,val,d,ts,t0,tw};
+  wkx.lineWidth=1;wkx.font=F.num;wkx.textBaseline="middle";wkx.textAlign="right";
+  const st=niceStep(hi-lo);for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){wkx.strokeStyle=Math.abs(v)<1e-9?"rgba(255,255,255,.22)":"rgba(255,255,255,.06)";wkx.beginPath();wkx.moveTo(L,Y(v));wkx.lineTo(w-Rr,Y(v));wkx.stroke();wkx.fillStyle=DIM;wkx.fillText((v>0?"+":"")+Math.round(v*100)/100+"%",L-8,Y(v))}
+  // 아래 축은 연도만 (1년 이하 기간은 달)
+  wkx.textBaseline="alphabetic";wkx.textAlign="center";let prev="",px=-99;
+  for(let k=0;k<=m;k++){const t=d.weeks[a+k],lab=m>60?t.slice(0,4):+t.slice(5,7)+"월",key=m>60?lab:t.slice(0,7);if(key!==prev){if(prev&&X(k)-px>34){wkx.fillStyle=DIM;wkx.fillText(lab,X(k),h-6);px=X(k)}prev=key}}
+  const g=wkx.createLinearGradient(0,T,0,B);g.addColorStop(0,"rgba(62,207,142,.22)");g.addColorStop(1,"rgba(62,207,142,0)");
+  wkx.beginPath();for(let k=0;k<=m;k++)k?wkx.lineTo(X(k),Y(val(k))):wkx.moveTo(X(k),Y(val(k)));
+  wkx.strokeStyle=GREEN;wkx.lineWidth=1.8;wkx.lineJoin="round";wkx.stroke();
+  wkx.lineTo(X(m),Y(Math.max(lo,Math.min(0,hi))));wkx.lineTo(X(0),Y(Math.max(lo,Math.min(0,hi))));wkx.closePath();wkx.fillStyle=g;wkx.fill();
+  const e=val(m);wkx.fillStyle=e>=0?GREEN:RED;wkx.textAlign="left";wkx.textBaseline="middle";wkx.font=F.numB;wkx.fillText(wkPct(e),w-Rr+8,Y(e));
+  wkx.beginPath();wkx.arc(X(m),Y(e),3,0,7);wkx.fillStyle=GREEN;wkx.fill();
+  if(wkHover>=0&&wkHover<=m){const x=X(wkHover),y=Y(val(wkHover));wkx.strokeStyle="rgba(255,255,255,.25)";wkx.lineWidth=1;wkx.beginPath();wkx.moveTo(x,T);wkx.lineTo(x,B);wkx.stroke();wkx.beginPath();wkx.arc(x,y,3.5,0,7);wkx.fillStyle="#fff";wkx.fill()}
+}
+function wkMove(e){
+  const g=wkGeo;if(!g)return;const b=wkc.getBoundingClientRect(),t=g.t0+(e.clientX-b.left-g.L)/(g.w-g.L-g.Rr)*g.tw;
+  let k=0;while(k<g.m&&Math.abs(g.ts(k+1)-t)<=Math.abs(g.ts(k)-t))k++;
+  if(k===wkHover&&wkTip.style.display==="block")return;
+  wkHover=k;drawWeekly();
+  const i=g.a+k,wow=i?g.d.v[i]/g.d.v[i-1]*100-100:null,gap=i?Math.round((Date.parse(g.d.weeks[i])-Date.parse(g.d.weeks[i-1]))/6048e5):1,c=g.val(k);
+  wkTip.innerHTML=`<div class="m">${wkDay(g.d.weeks[i])}</div><div class="r"><span>${wkDay(g.d.weeks[g.a])}보다</span><span class="num ${c>=0?"up":"down"}">${wkPct(c)}</span></div>`+(wow==null?"":`<div class="r"><span>${gap>1?gap+"주 전보다":"앞 주보다"}</span><span class="num ${wow>=0?"up":"down"}">${wkPct(wow)}</span></div>`)+`<div class="r"><span>지수</span><span class="num">${g.d.v[i].toFixed(2)}</span></div>`;
+  wkTip.style.display="block";const tw=wkTip.offsetWidth,x=g.X(k);
+  wkTip.style.left=Math.max(4,Math.min(x>g.w/2?x-12-tw:x+12,g.w-tw-4))+"px";wkTip.style.top="8px";
+}
+if(Object.keys(WK).length){
+  document.getElementById("wkH").hidden=document.getElementById("wk").hidden=false;
+  wkSel.innerHTML=Object.keys(WK).map(n=>`<option>${n}</option>`).join("");wkSel.hidden=Object.keys(WK).length<2;
+  wkSel.onchange=()=>{wkHover=-1;wkTip.style.display="none";drawWeekly()};
+  document.getElementById("wkP").onclick=e=>{const b=e.target.closest("button");if(!b)return;wkSpan=+b.dataset.w;for(const x of b.parentNode.children)x.classList.toggle("on",x===b);wkHover=-1;wkTip.style.display="none";drawWeekly()};
+  wkc.addEventListener("pointermove",wkMove);wkc.addEventListener("pointerdown",wkMove);
+  wkc.addEventListener("pointerleave",e=>{if(e.pointerType==="touch")return;wkHover=-1;wkTip.style.display="none";drawWeekly()});
 }
 if(!STILL&&!calm)for(const id of["vTop","vLow","vGap"])document.getElementById(id)._v=0;   // 첫 화면에서 카드 숫자가 0에서 올라온다
 restore();drawRegions();ready=true;
