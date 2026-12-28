@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22%3E%3Crect x=%22.5%22 y=%22.5%22 width=%2223%22 height=%2223%22 rx=%226%22 fill=%22%230f1512%22 stroke=%22%231f3a2d%22/%3E%3Cpath d=%22M4.5 11.5 12 5l7.5 6.5%22 stroke=%22%23ededed%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M6.5 18l3.5-3.5 2.5 2 5-5%22 stroke=%22%233ecf8e%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <title>집값 흐름 · 프로토타입</title>
 <style>
   :root{
@@ -40,7 +41,7 @@
   .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
   .tablewrap table{border:0;border-radius:0;min-width:640px}
   .logo{display:flex;align-items:center;gap:8px;font-size:var(--lg);font-weight:var(--w6)}
-  .logo i{width:10px;height:10px;border-radius:2px;background:var(--green);box-shadow:0 0 12px var(--green)}
+  .logo svg{flex:none}
   .chip{font-size:var(--sm);color:var(--mute);border:1px solid var(--line2);border-radius:999px;padding:3px 10px}
   .chip.warn{color:var(--green);border-color:rgba(62,207,142,.35);background:var(--green-dim)}
   .sp{flex:1}
@@ -147,7 +148,7 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="logo"><i></i>집값 흐름</div>
+    <div class="logo"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x=".5" y=".5" width="23" height="23" rx="6" fill="#0f1512" stroke="#1f3a2d"/><path d="M4.5 11.5 12 5l7.5 6.5" stroke="#ededed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 18l3.5-3.5 2.5 2 5-5" stroke="#3ecf8e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>집값 흐름</div>
     <span class="chip kind">아파트 매매가격지수 · 월간</span>
     <span class="chip warn" id="srcBadge">샘플 데이터 (실제 값 아님)</span>
     <div class="sp"></div>
@@ -390,10 +391,13 @@ function roll(el,v,fmt){
     if(k<1)requestAnimationFrame(tick);else el._s=null;
   })();
 }
+let bdrag=null,panelT=0;
+const rangeRows=()=>SERIES.map(s=>{
+  let pk=i0;for(let m=i0;m<=i1;m++)if(s.raw[m]>s.raw[pk])pk=m;   // 기간 내 고점
+  return {s,a:s.raw[i0],b:s.raw[i1],c:chg(s.raw[i0],s.raw[i1]),pk,dd:chg(s.raw[pk],s.raw[i1])}});
 function updateUI(){
-  const r=SERIES.map(s=>{
-    let pk=i0;for(let m=i0;m<=i1;m++)if(s.raw[m]>s.raw[pk])pk=m;   // 기간 내 고점
-    return {s,a:s.raw[i0],b:s.raw[i1],c:chg(s.raw[i0],s.raw[i1]),pk,dd:chg(s.raw[pk],s.raw[i1])}});
+  const was=rankSnap();
+  const r=rangeRows();
   const $=id=>document.getElementById(id);
   const sorted=[...r].sort((a,b)=>b.c-a.c),top=sorted[0],low=sorted[sorted.length-1];
   const card=(k,x,label)=>{$("k"+k).innerHTML=`<b style="background:${x.s.color}"></b>${label} · ${x.s.name}`;const e=$("v"+k);roll(e,x.c,pct);e.className="v num "+(x.c>=0?"up":"down");$("s"+k).textContent=LVL()?`${x.a.toFixed(1)}% → ${x.b.toFixed(1)}%`:`${BASE}억 기준 ${x.c<0?"−":"+"}${won(Math.abs(BASE*x.c/100))}`};
@@ -405,13 +409,19 @@ function updateUI(){
   const lv=x=>`${x.s.name} <b>${x.a.toFixed(1)}%</b> → <b class="${x.c>=0?"up":"down"}">${x.b.toFixed(1)}%</b>`;
   if(LVL())$("lead").innerHTML=`${span} 전(${ym(months[i0])})부터 ${ym(months[i1])}까지 전세가율은 ${lv(top)}${r.length>1?" · "+lv(low):""}<span>전세가율 = 전세가 ÷ 매매가. 높을수록 매매가와 전세가의 차이가 작습니다</span>`;
   else  $("lead").innerHTML=`${span} 전(${ym(months[i0])}) ${metric==="rent"?"전세 ":""}<b>${BASE}억</b>이던 ${metric==="rent"?"집이":"아파트"}라면 ${ym(months[i1])}에는 ${lead(top)}${r.length>1?" · "+lead(low):""}<span>지수로 환산한 값이며 개별 집값과는 다를 수 있습니다</span>`;
-  drawRank();drawRecov();drawFocus();drawLag();
+  // 기간을 끄는 동안 아래쪽 패널은 0.12초에 한 번만 다시 만든다 (손을 떼면 바로 맞춘다)
+  if(bdrag){if(!panelT)panelT=setTimeout(()=>{panelT=0;drawPanels()},120)}
+  else{clearTimeout(panelT);panelT=0;drawPanels(was,sorted)}
   $("howH").textContent=LVL()?"변화(%p) = 끝월 전세가율 − 시작월 전세가율":`변동률 = 끝월 지수 ÷ 시작월 지수 − 1 · 금액 = ${BASE}억 × 끝월 ÷ 시작월`;
   $("thA").textContent="시작월 "+(LVL()?"전세가율":"지수");$("thB").textContent="끝월 "+(LVL()?"전세가율":"지수");
   document.querySelector(".chip.kind").textContent=METRICS[metric].kind+" · 월간";
   $("vBase").textContent=ym(months[i0]);
   $("sBase").textContent=`~ ${ym(months[i1])} · ${span}`;
   document.getElementById("rangeLab").textContent=`${months[i0]} ~ ${months[i1]}`;
+}
+function drawPanels(was,sorted){
+  if(!sorted)sorted=rangeRows().sort((a,b)=>b.c-a.c);
+  drawRank(was);drawRecov();drawFocus();drawLag();
   document.getElementById("verify").innerHTML=sorted.map(x=>`<tr><td>${x.s.name}</td><td class="num">${x.a.toFixed(2)}</td><td class="num">${x.b.toFixed(2)}</td><td class="num f">${x.b.toFixed(2)} ${LVL()?"−":"÷"} ${x.a.toFixed(2)}${LVL()?"":" − 1"}</td><td class="num ${x.c>=0?"up":"down"}">${pct(x.c)}</td><td class="num f">${x.s.raw[x.pk].toFixed(2)} (${months[x.pk]})</td><td class="num ${x.dd<0?"down":""}">${x.pk===i1?"최고점":pct(x.dd)}</td></tr>`).join("");
   document.querySelectorAll("#presets button").forEach(b=>{const y=+b.dataset.y;b.classList.toggle("on",i1===N-1&&i0===Math.max(minStart(),y?N-1-y*12:0))});
   document.querySelectorAll("#modes button").forEach(b=>b.classList.toggle("on",b.dataset.v===mode));
@@ -422,15 +432,21 @@ function updateUI(){
 // 지역 순위: 끝월 값으로 모든 지역을 줄 세운다 (0을 가운데 두고 오르면 오른쪽 초록, 내리면 왼쪽 빨강)
 // 보기별로 m월의 값 (순위 변화 계산용)
 function valAt(s,m){const r=s.raw;if(mode==="cum")return chg(r[i0],r[m]);if(mode==="yoy")return chg(r[m-12],r[m]);let pk=-Infinity;for(let j=i0;j<=m;j++)pk=Math.max(pk,r[j]);return chg(pk,r[m])}
-function drawRank(){
+// 순위 줄이 미끄러지는 효과를 위해 지금 자리를 적어 둔다. 화면을 바꾸기 전에 읽어야 배치를 다시 계산하지 않는다
+function rankSnap(){
+  const el=document.getElementById("rank");
+  if(STILL||calm||bdrag||!vis.rank||!el.children.length)return null;   // 기간을 끄는 중이거나 순위가 화면 밖이면 효과 없이 바로 바꾼다
+  const old={};for(const b of el.children){const r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;old[b.dataset.id]={x:r.left,y:r.top,l:q.left,w:q.width}}
+  return old;
+}
+function drawRank(old){
   const was={};ALL.filter(s=>!s.agg).map(s=>({s,c:valAt(s,i1-1)})).sort((a,b)=>b.c-a.c).forEach((x,i)=>was[x.s.id]=i+1);   // 한 달 전 순위
   const mv=(s,n)=>{const d=was[s.id]-n;return d?`<span class="mv ${d>0?"up":"down"}" title="한 달 전 ${was[s.id]}위">${d>0?"▲":"▼"}${Math.abs(d)}</span>`:""};
   const rows=ALL.map(s=>({s,c:s.v[s.v.length-1]-B()})).sort((a,b)=>b.c-a.c),mx=Math.max(1e-9,...rows.map(x=>Math.abs(x.c)));
   const neg=rows.some(x=>x.c<0),pos=rows.some(x=>x.c>0),z=neg&&pos?50:neg?100:0,half=neg&&pos?50:100,el=document.getElementById("rank");
   document.getElementById("rankH").innerHTML=`지역 순위<span>${when(i1)} · ▲▼ 한 달 전보다 오르내린 순위</span>`;
   el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
-  const move=!STILL&&!calm&&el.children.length,old={};
-  if(move)for(const b of el.children){const r=b.getBoundingClientRect(),q=b.querySelector(".bar b").style;old[b.dataset.id]={x:r.left,y:r.top,l:q.left,w:q.width}}
+  const move=!!old;
   let n=0;el.innerHTML=rows.map(x=>{const w=Math.abs(x.c)/mx*half,up=x.c>=0;
     return `<button data-id="${x.s.id}" class="${x.s.on?"on":""}" aria-pressed="${x.s.on}"><span class="n num">${x.s.agg?"–":++n}</span><i style="background:${x.s.color}"></i><span>${x.s.name}${x.s.agg?'<span class="ref">평균</span>':mv(x.s,n)}</span><span class="bar"><b style="left:${up?z:z-w}%;width:${w}%;background:${up?"var(--green)":"var(--red)"}"></b></span><span class="p num ${up?"up":"down"}">${pct(x.c)}</span><span class="w num">${LVL()?"지금 "+x.s.raw[i1].toFixed(1)+"%":mode==="cum"?BASE+"억 → "+won(BASE*(1+x.c/100)):""}</span></button>`}).join("");
   // 순위가 바뀐 줄은 이전 자리에서 새 자리로 미끄러지고, 막대는 이전 길이에서 자란다
@@ -547,8 +563,15 @@ function restore(){
 // ───────── 3D 장면 (캔버스 2D + 직접 투영) ─────────
 const cv=document.getElementById("scene"),cx=cv.getContext("2d");
 let W=0,H=0,DPR=1;
-function fit(c){const r=c.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);c.width=r.width*DPR;c.height=r.height*DPR;return r}
-function resize(){stickTop();const r=fit(cv);W=r.width;H=r.height;fitScene();const m=fit(mc);MW=m.width;MH=m.height;drawBrush();if(ready&&focusS().data)drawFChart(focusS());invalidate()}
+// 캔버스 크기는 바뀔 때만 다시 잰다. 그릴 때마다 재면 그때마다 화면 배치를 다시 계산하게 된다
+function fit(c){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  if(!c._r){const b=c.getBoundingClientRect();c._r={width:b.width,height:b.height}}
+  const w=Math.floor(c._r.width*DPR),h=Math.floor(c._r.height*DPR);
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  return c._r;
+}
+function resize(){for(const c of document.querySelectorAll("canvas"))c._r=null;mapKey=null;stickTop();const r=fit(cv);W=r.width;H=r.height;fitScene();const m=fit(mc);MW=m.width;MH=m.height;drawBrush();if(ready&&focusS().data)drawFChart(focusS());invalidate()}
 const XW=1.55,ZD=.95;let YH=1.1;
 function P(x,y,z){
   y-=YH*.5;
@@ -690,7 +713,7 @@ function draw(){
 }
 
 // 움직이는 것이 있을 때만, 화면에 보이는 캔버스만 그린다
-let raf=0;const vis={scene:true,map:true};
+let raf=0,mapKey=null,mapSig=0;const vis={scene:true,map:true,rank:true};
 const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
 // 시점 초기화·확대 버튼은 목표 각도·배율까지 부드럽게 옮겨간다. 직접 끌거나 확대하면 그만둔다
 let viewTo=null,mapTo=null;
@@ -711,14 +734,18 @@ function frame(){
   if(reveal<1){reveal=Math.min(1,reveal+speed);busy=true;if(reveal>=1){speed=.018;playBtn.textContent="▶ 재생"}}
   if(auto&&!calm&&vis.scene){yaw=DEF.yaw+Math.sin(performance.now()/3800)*.09;busy=true}
   if(stepView())busy=true;
-  if(stepMap())busy=true;
+  const moving=stepMap();if(moving)busy=true;
   if(vis.scene)draw();
-  if(vis.map)drawMap();
+  // 지도는 보이는 것이 달라졌을 때만 다시 그린다 (차트가 흔들리는 동안에도 지도는 그대로다)
+  if(vis.map){
+    const key=[mapSig,myaw,melev,mzoom,MW,MH,DPR,mhover&&mhover.name,mapUp,mapDown,calm,scope,metric,ALL.map(s=>s.on?1:0).join("")].join();
+    if(moving||key!==mapKey){mapKey=key;drawMap()}
+  }
   if(busy&&(vis.scene||vis.map))invalidate();
 }
 if("IntersectionObserver" in window){
   const io=new IntersectionObserver(es=>{es.forEach(e=>vis[e.target.id]=e.isIntersecting);invalidate()});
-  io.observe(document.getElementById("scene"));io.observe(document.getElementById("map"));
+  for(const id of["scene","map","rank"])io.observe(document.getElementById(id));
 }
 document.addEventListener("visibilitychange",invalidate);
 addEventListener("scroll",()=>document.querySelector("header").classList.toggle("stuck",scrollY>4),{passive:true});
@@ -735,7 +762,8 @@ const mkMap=(data,all,inside)=>{const MAP=data.map(d=>{
     return{x,y,n,ccw:A>0,A:Math.abs(A)}});
   const big=rings.reduce((a,b)=>b.A>a.A?b:a);let cx=0,cy=0;
   for(let i=0;i<big.n;i++){cx+=big.x[i];cy+=big.y[i]}
-  return{name:d.n,rings,big,cx:cx/big.n,cy:cy/big.n,s:all.find(s=>s.name===d.n)||null,h:0,c:0,scr:[],wall:0};
+  return{name:d.n,rings,big,cx:cx/big.n,cy:cy/big.n,s:all.find(s=>s.name===d.n)||null,h:0,c:0,wall:0,
+    get scr(){return this.rings.map(g=>{project(g);return Array.from(g.px,(x,i)=>[x,g.py[i]-this.h*KH])})}}   // 윗면의 화면 좌표 (검사용);
 });
 MAP.forEach(r=>{r.host=MAP.find(o=>o.name===inside[r.name])||null;if(r.host)r.host.guest=r});
 // 이름 자리: 경계(안쪽 시도 포함)에서 가장 먼 안쪽 점을 격자로 찾는다. 처음 한 번만 계산한다
@@ -783,9 +811,9 @@ function MP(x,y,h){
 // 지금 지도가 보여주는 달: 재생 중이면 그려진 달, 차트에 마우스를 올렸으면 그 달, 아니면 끝월
 const mapMonth=()=>reveal<1?Math.round(i0+(i1-i0)*Math.max(1,Math.floor((K-1)*reveal))/(K-1)):hover!=null?hover:i1;
 function stepMap(){
-  let busy=false;const m=mapMonth();
+  let busy=false,n=0;const m=mapMonth();mapSig=m;
   for(const r of MAP){
-    r.c=r.s?r.s.v[m-i0]-B():0;
+    r.c=r.s?r.s.v[m-i0]-B():0;mapSig+=(r.c+r.h*1e3)*++n;
     const t=(r.s&&r.c>0?.03+HMAX*r.c/mapUp:.03)+(r===mhover&&r.s&&!calm?.03:0),d=t-r.h;   // 마우스를 올린 지역은 살짝 솟는다
     if(Math.abs(d)>.0015){r.h+=d*.2;busy=true}else r.h=t;
   }
@@ -796,19 +824,35 @@ const mix3=(a,b,t,k)=>`rgb(${Math.min(255,(a[0]+(b[0]-a[0])*t)*k)|0},${Math.min(
 const UP0=[20,34,29],UP1=[62,207,142],DN0=[34,24,26],DN1=[205,78,86],NA=[30,30,30];
 const mapFill=(r,k)=>!r.s?mix3(NA,NA,0,k):                 // k: 밝기 배율 (윗면 1, 옆면은 더 어둡게)
   r.c>=0?mix3(UP0,UP1,Math.pow(Math.min(1,r.c/mapUp),.85),k):mix3(DN0,DN1,Math.pow(Math.min(1,-r.c/mapDown),.85),k);
-function ringPath(g,h){for(let i=0;i<g.n;i++){const p=MP(g.x[i],g.y[i],h);i?mg.lineTo(p[0],p[1]):mg.moveTo(p[0],p[1])}mg.closePath()}
-// 고리의 옆면. front=true면 카메라를 보는 면, false면 등진 면(움푹 들어간 곳의 안쪽 벽). 아래로 갈수록 어두워진다
-function walls(r,g,h0,h1,front){
-  const c=Math.cos(myaw),s=Math.sin(myaw);
+// 경계 점의 화면 자리(높이 0)는 지도를 돌리거나 키울 때만 달라진다. 한 번 구해 두고, 높이는 세로로 KH만큼 올려 쓴다
+let KH=0;
+function project(g){
+  const key=myaw+","+melev+","+mzoom+","+MW+","+MH;KH=Math.cos(melev)*Math.min(MW/1.72,MH/2.2)*mzoom;
+  if(g.pk===key)return;g.pk=key;
+  if(!g.px){g.px=new Float32Array(g.n);g.py=new Float32Array(g.n)}
+  const c=Math.cos(myaw),s=Math.sin(myaw),sc=Math.min(MW/1.72,MH/2.2)*mzoom,e=Math.sin(melev)*sc;
+  for(let i=0;i<g.n;i++){const x=g.x[i],y=g.y[i];g.px[i]=MW/2+(x*c-y*s)*sc;g.py[i]=MH*.56-(x*s+y*c)*e}
+  // 옆면: 카메라를 보는 변(front)과 등진 변(back)을 밝기별로 묶어 둔다
+  g.front={};g.back={"10.4":[]};
   for(let i=0;i<g.n;i++){
     const j=(i+1)%g.n,dx=g.x[j]-g.x[i],dy=g.y[j]-g.y[i];
     let nx=dy,ny=-dx;if(!g.ccw){nx=-nx;ny=-ny}          // 바깥쪽 법선
-    const ny1=nx*s+ny*c;if((ny1<0)!==front)continue;
-    const nx1=nx*c-ny*s,l=Math.hypot(nx,ny)||1,a=MP(g.x[i],g.y[i],h0),b=MP(g.x[j],g.y[j],h0),b2=MP(g.x[j],g.y[j],h1),a2=MP(g.x[i],g.y[i],h1);
-    const k=front?.52-.2*(nx1/l):.26,top=(a2[1]+b2[1])/2,bot=(a[1]+b[1])/2;let f=mapFill(r,k);
-    if(bot-top>4){const gr=mg.createLinearGradient(0,top,0,bot);gr.addColorStop(0,f);gr.addColorStop(1,mapFill(r,k*.3));f=gr}
-    mg.beginPath();mg.moveTo(a[0],a[1]);mg.lineTo(b[0],b[1]);mg.lineTo(b2[0],b2[1]);mg.lineTo(a2[0],a2[1]);mg.closePath();
-    mg.fillStyle=mg.strokeStyle=f;mg.fill();mg.stroke();
+    if(nx*s+ny*c<0){const k=Math.round((.52-.2*((nx*c-ny*s)/(Math.hypot(nx,ny)||1)))*40);(g.front[k]||(g.front[k]=[])).push(i)}
+    else g.back["10.4"].push(i);
+  }
+}
+function ringPath(g,h,c=mg){project(g);const d=h*KH,x=g.px,y=g.py;c.moveTo(x[0],y[0]-d);for(let i=1;i<g.n;i++)c.lineTo(x[i],y[i]-d);c.closePath()}
+// 고리의 옆면. front=true면 카메라를 보는 면, false면 등진 면(움푹 들어간 곳의 안쪽 벽). 아래로 갈수록 어두워진다
+// 옆면 조각을 하나씩 칠하면 지역마다 수백 번을 칠하게 된다. 밝기가 같은 조각끼리 한 번에 칠하고, 어두워지는 것은 그 위에 층을 겹쳐 만든다
+function walls(r,g,h0,h1,front){
+  project(g);
+  const H=(h1-h0)*KH,d0=h0*KH,X=g.px,Y=g.py,by=front?g.front:g.back,n=g.n;
+  const path=(e,d)=>{for(let q=0;q<e.length;q++){const i=e[q],j=i+1===n?0:i+1,a=Y[i]-d0,b=Y[j]-d0;mg.moveTo(X[i],a);mg.lineTo(X[j],b);mg.lineTo(X[j],b-d);mg.lineTo(X[i],a-d);mg.closePath()}};
+  let any=false;
+  for(const k in by){any=true;mg.beginPath();path(by[k],H);mg.fillStyle=mg.strokeStyle=mapFill(r,k/40);mg.fill();mg.stroke()}
+  if(any&&H>4){                                         // 아래로 갈수록 어둡게: 바닥에서 밝기가 0.3배가 되도록 층마다 조금씩 덮는다
+    const m=Math.min(8,Math.ceil(H/5));mg.fillStyle=`rgba(0,0,0,${(1-Math.pow(.3,1/m)).toFixed(4)})`;
+    for(let b=0;b<m;b++){mg.beginPath();for(const k in by)path(by[k],H*(1-(b+.5)/m));mg.fill()}
   }
 }
 let sheen=null;
@@ -818,18 +862,23 @@ function drawTop(r){
   mg.fillStyle=mapFill(r,1);mg.fill("evenodd");
   mg.fillStyle=sheen;mg.fill("evenodd");                // 왼쪽 위에서 비추는 옅은 빛
   const on=r.s&&r.s.on,hv=mhover===r;
-  if(hv||on){mg.save();mg.shadowColor=hv?"rgba(255,255,255,.85)":r.s.color;mg.shadowBlur=9*DPR;mg.strokeStyle=hv?"#fff":r.s.color;mg.lineWidth=1.5;mg.stroke();mg.restore()}
+  if(hv||on){const col=hv?"#fff":r.s.color;mg.strokeStyle=col;mg.globalAlpha=.1;mg.lineWidth=9;mg.stroke();mg.globalAlpha=.22;mg.lineWidth=4.5;mg.stroke();mg.globalAlpha=1;mg.lineWidth=1.5;mg.stroke();mg.lineWidth=1}   // 흐림 효과 대신 옅은 선을 겹쳐 빛나 보이게 한다
   else{mg.strokeStyle=mapFill(r,1.5);mg.lineWidth=.8;mg.stroke();mg.lineWidth=1}
-  r.scr=r.rings.map(g=>{const o=[];for(let i=0;i<g.n;i++)o.push(MP(g.x[i],g.y[i],r.h));return o});
-  const h0=r.host?r.host.h:0;r.wall=r.h>h0?MP(0,0,h0)[1]-MP(0,0,r.h)[1]:0;   // 화면에서 옆면이 내려오는 길이(px)
+  const h0=r.host?r.host.h:0;r.wall=r.h>h0?(r.h-h0)*KH:0;   // 화면에서 옆면이 내려오는 길이(px)
 }
+// 바닥의 빛 번짐은 흐림 효과라 비싸다. 1/4 크기로 그려 늘려 쓰고(흐린 그림이라 차이가 없다), 지도를 돌리거나 키울 때만 다시 그린다
+const DOTS=[];for(let u=-12;u<=12;u++)for(let v=-12;v<=12;v++){const x=u*.11,y=v*.11,d=Math.hypot(x,y)/1.35;if(d<1)DOTS.push([x,y,`rgba(255,255,255,${(.14*(1-d)).toFixed(3)})`])}
+const floorC=document.createElement("canvas"),fg=floorC.getContext("2d");let floorKey="";
 function drawFloor(){
-  for(let u=-12;u<=12;u++)for(let v=-12;v<=12;v++){
-    const x=u*.11,y=v*.11,d=Math.hypot(x,y)/1.35;if(d>=1)continue;
-    const p=MP(x,y,0);mg.fillStyle=`rgba(255,255,255,${(.14*(1-d)).toFixed(3)})`;mg.fillRect(p[0]-.6,p[1]-.6,1.2,1.2);
+  for(const d of DOTS){const p=MP(d[0],d[1],0);mg.fillStyle=d[2];mg.fillRect(p[0]-.6,p[1]-.6,1.2,1.2)}
+  const key=[myaw,melev,mzoom,MW,MH,DPR,scope].join(),k=DPR/4;
+  if(key!==floorKey){
+    floorKey=key;floorC.width=Math.ceil(MW*k);floorC.height=Math.ceil(MH*k);
+    fg.setTransform(k,0,0,k,0,0);fg.shadowColor="rgba(62,207,142,.3)";fg.shadowBlur=30*k;fg.shadowOffsetY=8*k;fg.fillStyle="#060807";
+    fg.beginPath();for(const r of MAP)if(!r.host)r.rings.forEach(g=>ringPath(g,0,fg));fg.fill();
   }
-  mg.save();mg.shadowColor="rgba(62,207,142,.3)";mg.shadowBlur=30*DPR;mg.shadowOffsetY=8*DPR;mg.fillStyle="#060807";
-  mg.beginPath();for(const r of MAP)if(!r.host)r.rings.forEach(g=>ringPath(g,0));mg.fill();mg.restore();
+  mg.drawImage(floorC,0,0,floorC.width/k,floorC.height/k);
+  mg.fillStyle="#060807";mg.beginPath();for(const r of MAP)if(!r.host)r.rings.forEach(g=>ringPath(g,0));mg.fill();
 }
 
 function drawLabels(){
@@ -892,8 +941,8 @@ function drawMap(){
 }
 // 그린 순서의 반대로 찾는다. 옆면은 윗면을 아래로 민 자리이므로, 점을 위로 올려 가며 윗면에 닿는지 본다
 function mapHit(x,y){
-  const inside=(pts,y)=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
-  const hit=r=>{for(let t=0;;t+=2){const d=Math.min(t,r.wall);if(r.scr.some(q=>inside(q,y-d)))return true;if(t>=r.wall)return false}};
+  const inside=(g,y)=>{project(g);const X=g.px,Y=g.py;let c=false;for(let i=0,j=g.n-1;i<g.n;j=i++){if((Y[i]>y)!==(Y[j]>y)&&x<(X[j]-X[i])*(y-Y[i])/(Y[j]-Y[i])+X[i])c=!c}return c};
+  const hit=r=>{for(let t=0;;t+=2){const d=Math.min(t,r.wall);if(r.rings.some(g=>inside(g,y-d+r.h*KH)))return true;if(t>=r.wall)return false}};
   const dep=r=>r.cx*Math.sin(myaw)+r.cy*Math.cos(myaw);
   for(const r of MAP.filter(r=>!r.host).sort((a,b)=>dep(a)-dep(b))){    // 가까운 쪽부터
     if(r.guest&&hit(r.guest))return r.guest;
@@ -1022,7 +1071,6 @@ function drawBrush(){
   });
   bx.fillStyle=GREEN;[i0,i1].forEach(i=>{bx.fillRect(X(i)-1,0,2,h-12);bx.fillRect(X(i)-3,(h-12)/2-8,6,16)});
 }
-let bdrag=null;
 bc.addEventListener("pointerdown",e=>{
   const r=bc.getBoundingClientRect(),i=(e.clientX-r.left)/r.width*(N-1);
   const d0=Math.abs(i-i0),d1=Math.abs(i-i1),near=Math.min(10,(i1-i0)/(N-1)*r.width/4)/r.width*(N-1); // 좁은 구간에서도 가운데(이동) 영역을 남긴다
@@ -1030,13 +1078,21 @@ bc.addEventListener("pointerdown",e=>{
   if(bdrag.mode==="new"){const half=(i1-i0)/2;let a=Math.round(i-half);a=Math.max(minStart(),Math.min(a,N-1-(i1-i0)));bdrag={mode:"m",i,a,b:a+(i1-i0)};setRange(bdrag.a,bdrag.b)}
   bc.setPointerCapture(e.pointerId);
 });
+// 한 화면이 그려지는 사이에 온 이동은 마지막 것만 쓴다
+let bmove=null;
 bc.addEventListener("pointermove",e=>{
-  if(!bdrag)return;const r=bc.getBoundingClientRect(),i=(e.clientX-r.left)/r.width*(N-1),d=Math.round(i-bdrag.i);
+  if(!bdrag)return;
+  if(!bmove)requestAnimationFrame(()=>{const x=bmove;bmove=null;if(bdrag)brushTo(x)});
+  bmove=e.clientX;
+});
+function brushTo(x){
+  const r=fit(bc),i=(x-bc.getBoundingClientRect().left)/r.width*(N-1),d=Math.round(i-bdrag.i);
   if(bdrag.mode==="l")setRange(Math.min(Math.round(i),i1-3),i1);
   else if(bdrag.mode==="r")setRange(i0,Math.max(Math.round(i),i0+3));
   else{const len=bdrag.b-bdrag.a;const a=Math.max(minStart(),Math.min(bdrag.a+d,N-1-len));setRange(a,a+len)}
-});
-bc.addEventListener("pointerup",()=>bdrag=null);bc.addEventListener("pointercancel",()=>bdrag=null);
+}
+const bend=()=>{if(bdrag&&bmove!=null){brushTo(bmove);bmove=null}bdrag=null;if(panelT){clearTimeout(panelT);panelT=0;drawPanels()}};
+bc.addEventListener("pointerup",bend);bc.addEventListener("pointercancel",bend);
 
 // ───────── 지역 선택 ─────────
 const rg=document.getElementById("regions");
@@ -1047,7 +1103,7 @@ function toggleRegion(s){
   if(s.on&&SERIES.length===1)return;          // 마지막 하나는 끌 수 없다
   s.on=!s.on;layout();hover=null;tip.style.display="none";
   to=target();cur=to;tw=1;reveal=Math.min(reveal,.35);
-  drawRegions();updateUI();drawBrush();invalidate();
+  updateUI();drawRegions();drawBrush();invalidate();
 }
 if(Object.keys(METRICS).length>1){
   const mt=document.getElementById("metrics");mt.hidden=false;
@@ -1062,6 +1118,11 @@ if(Object.keys(SCOPES).length>1){
 rg.onclick=e=>{const b=e.target.closest("button");if(b)toggleRegion(ALL.find(x=>x.id===b.dataset.id))};
 drawRegions();
 window.addEventListener("resize",resize);
+// 창 크기는 그대로인데 캔버스만 달라지는 경우(스크롤바, 숨겨져 있던 차트가 나타남)
+if("ResizeObserver" in window){
+  const ro=new ResizeObserver(es=>{if(es.some(e=>{const r=e.target._r,b=e.contentRect;return ready&&(!r||Math.abs(r.width-b.width)>.5||Math.abs(r.height-b.height)>.5)}))resize()});
+  document.querySelectorAll("canvas").forEach(c=>ro.observe(c));
+}
 if(!STILL&&!calm)for(const id of["vTop","vLow","vGap"])document.getElementById(id)._v=0;   // 첫 화면에서 카드 숫자가 0에서 올라온다
 restore();drawRegions();ready=true;
 resize();to=target();cur=to;updateUI();drawBrush();
