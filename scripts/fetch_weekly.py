@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """한국부동산원 R-ONE 주간 아파트 매매가격지수를 지역 하나씩 받아 prototype/weekly.js로 저장한다.
 
-사용법:  RONE_API_KEY=발급받은키 python3 scripts/fetch_weekly.py 용산구 [지역 ...] [--cached]
+사용법:  RONE_API_KEY=발급받은키 python3 scripts/fetch_weekly.py 용산구 [지역 ...] [--cached | --refresh]
 
 - 지역 이름은 통계표의 분류 이름 그대로 쓴다 (예: 용산구). 같은 이름이 여럿이면 멈춘다.
-- 호출은 지역 목록 1회와 지역마다 1회다. 받은 응답은 fetch_rone.py와 같은 scripts/.cache에 남긴다.
+- 호출은 지역 목록 1회와 지역마다 1회다. 받은 응답은 fetch_rone.py와 같은 scripts/.cache에 그달 동안 남는다.
+  새 주 지수를 받으려면 --refresh를 붙인다.
 - R-ONE은 연속 호출을 막으므로 지역을 여럿 받을 때는 --gap(초)으로 간격을 둔다.
 """
 import argparse, json, os, sys, time
@@ -22,7 +23,11 @@ def main():
     ap.add_argument("--gap", type=float, default=600, help="호출 사이 간격(초)")
     ap.add_argument("--cached", action="store_true", help="R-ONE을 호출하지 않고 이번 달에 받아 둔 응답만으로 저장한다")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "prototype", "weekly.js"))
+    ap.add_argument("--refresh", action="store_true", help="이번 달에 받아 둔 응답을 쓰지 않고 새로 받는다 (새 주 지수가 공표된 뒤)")
     a = ap.parse_args()
+    if a.cached and a.refresh:
+        ap.error("--cached와 --refresh는 함께 쓸 수 없습니다.")
+    f.REFRESH = a.refresh
     key = os.environ.get("RONE_API_KEY", "").strip()
     if not key and not a.cached:
         raise SystemExit("RONE_API_KEY 환경변수에 R-ONE 인증키를 넣어 주세요.")

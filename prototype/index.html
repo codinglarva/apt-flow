@@ -1144,20 +1144,20 @@ if("ResizeObserver" in window){
 const WK=REAL&&window.APT_WEEKLY&&window.APT_WEEKLY.regions||{},wkc=document.getElementById("wkc"),wkx=wkc.getContext("2d"),wkTip=document.getElementById("wkTip"),wkSel=document.getElementById("wkSel");
 let wkSpan=52,wkHover=-1,wkGeo=null;
 const wkDay=d=>{const[y,m,dd]=d.split("-");return`${y}년 ${+m}월 ${+dd}일`};
-// 쉬는 주가 있어 칸 수가 아니라 날짜로 k주 전을 찾는다 (그날이 없으면 그 앞 주)
+// 쉬는 주가 있어 칸 수가 아니라 날짜로 k주 전을 찾는다 (그날이 없으면 그 앞 주). 선의 가로 위치도 날짜를 따른다
 const wkBack=(d,k)=>{const t=Date.parse(d.weeks[d.weeks.length-1])-k*6048e5;let i=d.weeks.length-1;while(i>0&&Date.parse(d.weeks[i])>t)i--;return Date.parse(d.weeks[i])>t?-1:i};
 const wkPct=v=>(v>=0?"+":"")+v.toFixed(2)+"%";
 function drawWeekly(){
   const d=WK[wkSel.value];if(!d)return;
   const n=d.v.length,a=wkSpan?Math.max(0,wkBack(d,wkSpan)):0,last=d.v[n-1];
   document.getElementById("wkH").innerHTML=`주간 흐름<span>${wkSel.value}, ${wkDay(d.weeks[a])} → ${wkDay(d.weeks[n-1])}, 한국부동산원 주간 매매가격지수 (월요일 기준)</span>`;
-  document.getElementById("wkStats").innerHTML=[[1,"지난주보다"],[4,"4주 전보다"],[12,"12주 전보다"],[52,"1년 전보다"]].map(([k,t])=>{const i=wkBack(d,k);if(i<0)return"";const c=last/d.v[i]*100-100;return`<div>${t}<b class="num ${c>=0?"up":"down"}">${wkPct(c)}</b></div>`}).join("");
+  document.getElementById("wkStats").innerHTML=[[1,"지난주보다"],[4,"4주 전보다"],[12,"12주 전보다"],[52,"1년 전보다"]].map(([k,t])=>{const i=wkBack(d,k);if(i<0)return"";const c=last/d.v[i]*100-100,gap=Math.round((Date.parse(d.weeks[n-1])-Date.parse(d.weeks[i]))/6048e5);if(k===1&&gap>1)t=gap+"주 전보다";return`<div>${t}<b class="num ${c>=0?"up":"down"}">${wkPct(c)}</b></div>`}).join("");
   const r=fit(wkc),w=r.width,h=r.height;if(!w)return;
   wkx.setTransform(DPR,0,0,DPR,0,0);wkx.clearRect(0,0,w,h);
   const L=56,Rr=76,T=12,B=h-24,m=n-1-a,val=k=>d.v[a+k]/d.v[a]*100-100;
   let lo=0,hi=0;for(let k=0;k<=m;k++){const v=val(k);if(v<lo)lo=v;if(v>hi)hi=v}
   const pad=(hi-lo||1)*.1;lo-=pad;hi+=pad;
-  const X=k=>L+(w-L-Rr)*k/m,Y=v=>T+(B-T)*(1-(v-lo)/(hi-lo));wkGeo={L,Rr,w,m,a,X,Y,val,d};
+  const ts=k=>Date.parse(d.weeks[a+k]),t0=ts(0),tw=ts(m)-t0||1,X=k=>L+(w-L-Rr)*(ts(k)-t0)/tw,Y=v=>T+(B-T)*(1-(v-lo)/(hi-lo));wkGeo={L,Rr,w,m,a,X,Y,val,d,ts,t0,tw};
   wkx.lineWidth=1;wkx.font=F.num;wkx.textBaseline="middle";wkx.textAlign="right";
   const st=niceStep(hi-lo);for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){wkx.strokeStyle=Math.abs(v)<1e-9?"rgba(255,255,255,.22)":"rgba(255,255,255,.06)";wkx.beginPath();wkx.moveTo(L,Y(v));wkx.lineTo(w-Rr,Y(v));wkx.stroke();wkx.fillStyle=DIM;wkx.fillText((v>0?"+":"")+Math.round(v*100)/100+"%",L-8,Y(v))}
   // 아래 축은 연도만 (1년 이하 기간은 달)
@@ -1172,11 +1172,12 @@ function drawWeekly(){
   if(wkHover>=0&&wkHover<=m){const x=X(wkHover),y=Y(val(wkHover));wkx.strokeStyle="rgba(255,255,255,.25)";wkx.lineWidth=1;wkx.beginPath();wkx.moveTo(x,T);wkx.lineTo(x,B);wkx.stroke();wkx.beginPath();wkx.arc(x,y,3.5,0,7);wkx.fillStyle="#fff";wkx.fill()}
 }
 function wkMove(e){
-  const g=wkGeo;if(!g)return;const b=wkc.getBoundingClientRect(),k=Math.max(0,Math.min(g.m,Math.round((e.clientX-b.left-g.L)/(g.w-g.L-g.Rr)*g.m)));
+  const g=wkGeo;if(!g)return;const b=wkc.getBoundingClientRect(),t=g.t0+(e.clientX-b.left-g.L)/(g.w-g.L-g.Rr)*g.tw;
+  let k=0;while(k<g.m&&Math.abs(g.ts(k+1)-t)<=Math.abs(g.ts(k)-t))k++;
   if(k===wkHover&&wkTip.style.display==="block")return;
   wkHover=k;drawWeekly();
-  const i=g.a+k,wow=i?g.d.v[i]/g.d.v[i-1]*100-100:null,c=g.val(k);
-  wkTip.innerHTML=`<div class="m">${wkDay(g.d.weeks[i])}</div><div class="r"><span>${wkDay(g.d.weeks[g.a])}보다</span><span class="num ${c>=0?"up":"down"}">${wkPct(c)}</span></div>`+(wow==null?"":`<div class="r"><span>앞 주보다</span><span class="num ${wow>=0?"up":"down"}">${wkPct(wow)}</span></div>`)+`<div class="r"><span>지수</span><span class="num">${g.d.v[i].toFixed(2)}</span></div>`;
+  const i=g.a+k,wow=i?g.d.v[i]/g.d.v[i-1]*100-100:null,gap=i?Math.round((Date.parse(g.d.weeks[i])-Date.parse(g.d.weeks[i-1]))/6048e5):1,c=g.val(k);
+  wkTip.innerHTML=`<div class="m">${wkDay(g.d.weeks[i])}</div><div class="r"><span>${wkDay(g.d.weeks[g.a])}보다</span><span class="num ${c>=0?"up":"down"}">${wkPct(c)}</span></div>`+(wow==null?"":`<div class="r"><span>${gap>1?gap+"주 전보다":"앞 주보다"}</span><span class="num ${wow>=0?"up":"down"}">${wkPct(wow)}</span></div>`)+`<div class="r"><span>지수</span><span class="num">${g.d.v[i].toFixed(2)}</span></div>`;
   wkTip.style.display="block";const tw=wkTip.offsetWidth,x=g.X(k);
   wkTip.style.left=Math.max(4,Math.min(x>g.w/2?x-12-tw:x+12,g.w-tw-4))+"px";wkTip.style.top="8px";
 }
