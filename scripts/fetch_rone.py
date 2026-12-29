@@ -17,7 +17,8 @@ from datetime import date
 BASE = "https://www.reb.or.kr/r-one/openapi/"
 REGIONS = ["서울", "경기", "인천", "세종", "부산", "대구", "전국"]  # 없으면 실패로 본다
 EXTRA = ["광주", "대전", "울산", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"]  # 지도용. 못 받으면 빼고 저장한다
-SUB = ["서울"]  # 이 시도는 구 단위도 받는다. 못 받은 구는 빼고 저장한다
+SUB = {"서울": "구", "경기": "시"}  # 이 시도는 구(시) 단위도 받는다. 못 받은 곳은 빼고 저장한다
+SUB_METRICS = {"vol": ["서울"]}  # 구 단위까지 받는 지표
 PAUSE = 5.0  # 호출 간격(초)
 REFRESH = False  # True면 받아 둔 응답을 읽지 않고 새로 받는다 (--refresh)
 # 시도 단위로 함께 받는 지표: 전세지수, 전세가율(%), 매매수급동향(매수 심리), 거래량(호수). (통계표, 항목 ID)
@@ -86,11 +87,11 @@ def pick_regions(items):
 
 
 def pick_subs(items, top):
-    """시도 아래 구 → 분류 ID. 이름은 지도와 같게 '구'를 뗀다(중구는 그대로)."""
+    """시도 아래 구(시) → 분류 ID. 이름은 지도와 같게 '구', '시'를 뗀다(중구는 그대로)."""
     out = {}
     for i in items:
         full = i.get("ITM_FULLNM") or ""
-        if i.get("ITM_TAG") == "분류" and full.startswith(top + ">") and full.endswith("구"):
+        if i.get("ITM_TAG") == "분류" and full.startswith(top + ">") and full.endswith(SUB[top]) and "(구)" not in full:
             name = full.split(">")[-1].strip()
             out[name if len(name) <= 2 else name[:-1]] = i["ITM_ID"]
     return out
@@ -236,6 +237,20 @@ def collect_metrics(get, key, months, names):
             print(f"{k}({table}): {e}, 이 지표는 뺌", file=sys.stderr)
             continue
         out[k] = {"table": table, "from": start, "to": end, "regions": vals}
+        sub = {}
+        for top in SUB_METRICS.get(k, []):  # 구 단위는 받은 곳만 넣는다. 빈 달 규칙은 시도와 같다
+            for name, cid in pick_subs(items, top).items():
+                try:
+                    s = month_values(rows(get, key, "SttsApiTblData", STATBL_ID=table, DTACYCLE_CD="MM", CLS_ID=cid, **({"ITM_ID": item_id} if item_id else {})))
+                except (SystemExit, OSError):
+                    continue
+                lead = next((i for i, m in enumerate(months) if s.get(m) is not None), len(months))
+                last = next((i for i in range(len(months) - 1, -1, -1) if s.get(months[i]) is not None), -1)
+                if lead > 12 or any(s.get(m) is None for m in months[lead : last + 1]):
+                    continue
+                sub.setdefault(top, {})[name] = [None if s.get(m) is None else round(float(s[m]), 2) for m in months]
+        if sub:
+            out[k]["sub"] = sub
         print(f"{k}({table}): {len(vals)}곳", file=sys.stderr)
     return out
 
