@@ -20,6 +20,8 @@ EXTRA = ["광주", "대전", "울산", "강원", "충북", "충남", "전북", "
 SUB = ["서울"]  # 이 시도는 구 단위도 받는다. 못 받은 구는 빼고 저장한다
 PAUSE = 5.0  # 호출 간격(초)
 REFRESH = False  # True면 받아 둔 응답을 읽지 않고 새로 받는다 (--refresh)
+# 시도 단위로 함께 받는 지표: 전세지수, 전세가율(%), 매매수급동향(매수 심리), 거래량(호수). (통계표, 항목 ID)
+METRICS = {"rent": ("A_2024_00050", None), "ratio": ("A_2024_00072", None), "sent": ("A_2024_00076", None), "vol": ("A_2024_00554", 100001)}
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
 
 
@@ -77,7 +79,7 @@ def pick_regions(items):
         if i.get("ITM_TAG") != "분류":
             continue
         full = i.get("ITM_FULLNM") or i.get("ITM_NM") or ""
-        name = full.split(">")[-1].strip()
+        name = full.split(">")[-1].strip().replace("(구)", "")  # 거래량 표는 통합 전 이름을 '(구)광주'로 적는다
         if name in REGIONS + EXTRA and (name not in best or len(full) < best[name][0]):
             best[name] = (len(full), i["ITM_ID"])
     return {k: v[1] for k, v in best.items()}
@@ -147,7 +149,6 @@ def collect(get, key, table=None):
         q = {"STATBL_ID": table, "DTACYCLE_CD": "MM", "CLS_ID": ids[name]}
         if item:
             q["ITM_ID"] = item["ITM_ID"]
-        s = {}
         try:
             got = rows(get, key, "SttsApiTblData", **q)
         except SystemExit as e:
@@ -160,10 +161,7 @@ def collect(get, key, table=None):
                 raise
             print(f"{name}부터 접속이 끊겨 나머지 지역은 빼고 저장합니다. 시간을 두고 다시 실행하면 이어서 받습니다.", file=sys.stderr)
             break
-        for r in got:
-            t = re.sub(r"\D", "", str(r.get("WRTTIME_IDTFR_ID", "")))
-            if len(t) == 6 and r.get("DTA_VAL") is not None:
-                s[f"{t[:4]}-{t[4:]}"] = r["DTA_VAL"]
+        s = month_values(got)
         if not s:
             if core:
                 raise SystemExit(f"{name}: 받은 값이 없습니다.")
@@ -200,12 +198,55 @@ def collect(get, key, table=None):
     }
 
 
+def month_values(got):
+    s = {}
+    for r in got:
+        t = re.sub(r"\D", "", str(r.get("WRTTIME_IDTFR_ID", "")))
+        if len(t) == 6 and r.get("DTA_VAL") is not None:
+            s[f"{t[:4]}-{t[4:]}"] = r["DTA_VAL"]
+    return s
+
+
+def collect_metrics(get, key, months, names):
+    """매매지수와 같은 달·같은 지역으로 맞춘 다른 지표. 한 지역이라도 못 채우면 그 지표는 뺀다."""
+    out = {}
+    for k, (table, item_id) in METRICS.items():
+        try:
+            items = rows(get, key, "SttsApiTblItm", STATBL_ID=table)
+            regions = pick_regions(items)
+            item_id = item_id or (pick_item(items) or {}).get("ITM_ID")
+            vals, start, end = {}, 0, len(months) - 1
+            for name in names:
+                if name not in regions:
+                    raise SystemExit(f"{name} 없음")
+                q = {"STATBL_ID": table, "DTACYCLE_CD": "MM", "CLS_ID": regions[name]}
+                if item_id:
+                    q["ITM_ID"] = item_id
+                s = month_values(rows(get, key, "SttsApiTblData", **q))
+                # 세종 전세가율처럼 한 달 늦게 시작하면 그 달을 null로 두고 시작 달을 미룬다
+                lead = next((i for i, m in enumerate(months) if s.get(m) is not None), len(months))
+                # 끝이 비어도(거래량은 한 달 늦게 나오고, 광주·전남은 2026-07부터 전남광주로 합쳐졌다) null로 두고 마지막 달을 당긴다
+                last = next((i for i in range(len(months) - 1, -1, -1) if s.get(months[i]) is not None), -1)
+                gaps = [m for m in months[lead : last + 1] if s.get(m) is None]
+                if gaps or lead > 12:
+                    raise SystemExit(f"{name}에 빈 달 {len(gaps) + lead + len(months) - 1 - last}개")
+                start, end = max(start, lead), min(end, last)
+                vals[name] = [None if s.get(m) is None else round(float(s[m]), 2) for m in months]
+        except SystemExit as e:
+            print(f"{k}({table}): {e}, 이 지표는 뺌", file=sys.stderr)
+            continue
+        out[k] = {"table": table, "from": start, "to": end, "regions": vals}
+        print(f"{k}({table}): {len(vals)}곳", file=sys.stderr)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--table", help="통계표 ID (생략하면 이름으로 찾는다)")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "prototype", "data.js"))
     ap.add_argument("--cached", action="store_true", help="R-ONE을 호출하지 않고 이번 달에 받아 둔 응답만으로 저장한다")
     ap.add_argument("--refresh", action="store_true", help="이번 달에 받아 둔 응답을 쓰지 않고 새로 받는다 (새 달 지수가 공표된 뒤)")
+    ap.add_argument("--metrics", action="store_true", help="전세지수·전세가율·매수 심리·거래량도 시도 단위로 받는다 (지역마다 호출 4번이 더 든다)")
     a = ap.parse_args()
     if a.cached and a.refresh:
         ap.error("--cached와 --refresh는 함께 쓸 수 없습니다.")
@@ -217,7 +258,10 @@ def main():
     try:
         def no_call(url):
             raise SystemExit("받아 둔 응답 없음")
-        data = collect(no_call if a.cached else http_get, key, a.table)
+        get = no_call if a.cached else http_get
+        data = collect(get, key, a.table)
+        if a.metrics:
+            data["metrics"] = collect_metrics(get, key, data["months"], list(data["regions"]))
     except OSError as e:  # 인증키가 URL에 들어 있으므로 오류 문구에서 가린다
         raise SystemExit("R-ONE 접속 실패: " + str(e).replace(key, "***") + "\n받은 부분은 scripts/.cache에 남겼습니다. 시간을 두고 다시 실행하세요.")
     with open(a.out, "w", encoding="utf-8") as f:
