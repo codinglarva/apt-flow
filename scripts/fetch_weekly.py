@@ -20,6 +20,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("regions", nargs="+")
     ap.add_argument("--table", default=TABLE)
+    ap.add_argument("--top", help="이 시도 아래에서만 지역을 찾는다 (예: 서울. 중구처럼 이름이 겹칠 때)")
     ap.add_argument("--gap", type=float, default=600, help="호출 사이 간격(초)")
     ap.add_argument("--cached", action="store_true", help="R-ONE을 호출하지 않고 이번 달에 받아 둔 응답만으로 저장한다")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "prototype", "weekly.js"))
@@ -47,7 +48,7 @@ def main():
         items = f.rows(get, key, "SttsApiTblItm", STATBL_ID=a.table)
         item = f.pick_item(items)
         for name in a.regions:
-            hits = [i for i in items if i.get("ITM_TAG") == "분류" and (i.get("ITM_NM") or "").strip() == name]
+            hits = [i for i in items if i.get("ITM_TAG") == "분류" and (i.get("ITM_NM") or "").strip() == name and (not a.top or (i.get("ITM_FULLNM") or "").startswith(a.top + ">"))]
             if len(hits) != 1:
                 raise SystemExit(f"{name}: 통계표 {a.table}에서 분류 {len(hits)}개가 걸려 하나로 정하지 못했습니다.")
             q = {"STATBL_ID": a.table, "DTACYCLE_CD": "WK", "CLS_ID": hits[0]["ITM_ID"]}

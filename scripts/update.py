@@ -3,7 +3,7 @@
 
 사용법:  RONE_API_KEY=발급받은키 python3 scripts/update.py [--gap 초]
 
-- 호출은 표마다 한 번이다. 저장된 마지막 달(주)부터 요청하면 모든 지역이 한 번에 온다.
+- 호출은 표마다 한 번이다. 저장된 마지막 달(주)부터 요청하면 모든 지역이 한 번에 온다 (1,000건이 넘으면 나눠 받는다).
   주간 → 매매 → 전세 → 전세가율 → 매수 심리 → 거래량 순서로 하나씩, --gap 간격으로 부른다.
 - 겹치는 마지막 달(주)의 값이 저장된 값과 다르면 붙이지 않고 실패한다 (지수 기준이 바뀐 경우.
   그때는 fetch_rone.py로 전체를 다시 받는다). 거래량은 뒤늦게 고쳐지므로 최근 두 달을 새 값으로 덮어쓴다.
@@ -57,18 +57,25 @@ def nxt(m):
 
 
 def update_weekly(fetch, wk):
-    changed = False
-    for name, d in wk["regions"].items():
-        got = fetch(STATBL_ID=wk["table"], DTACYCLE_CD="WK", CLS_ID=d["cls"], START_WRTTIME=d["last"])
-        rows = sorted((r["WRTTIME_DESC"], r2(r["DTA_VAL"]), str(r["WRTTIME_IDTFR_ID"])) for r in got if r.get("DTA_VAL") is not None)
+    """저장된 가장 이른 마지막 주부터 모든 지역을 한 번에 받아, 지역마다 뒤에 이어 붙인다."""
+    regs = wk["regions"]
+    got = fetch(STATBL_ID=wk["table"], DTACYCLE_CD="WK", START_WRTTIME=min(d["last"] for d in regs.values()))
+    if len({r.get("ITM_ID") for r in got}) > 1:
+        raise SystemExit("주간: 항목이 여럿이라 값을 정하지 못했습니다.")
+    plan = []
+    for name, d in regs.items():
+        rows = sorted((r["WRTTIME_DESC"], r2(r["DTA_VAL"]), str(r["WRTTIME_IDTFR_ID"])) for r in got if r.get("CLS_ID") == d["cls"] and r.get("DTA_VAL") is not None)
+        rows = [r for r in rows if r[0] >= d["weeks"][-1]]
         if not rows or rows[0][0] != d["weeks"][-1] or rows[0][1] != d["v"][-1]:
             raise SystemExit(f"주간 {name}: {d['weeks'][-1]} 값이 저장된 값과 달라 붙이지 않았습니다.")
-        for w, v, i in rows[1:]:
+        plan.append((d, rows[1:]))
+    for d, rows in plan:
+        for w, v, i in rows:
             d["weeks"].append(w), d["v"].append(v)
             d["last"] = i
-            changed = True
-        print(f"주간 {name}: {len(rows) - 1}주 추가 (~ {d['weeks'][-1]})", file=sys.stderr)
-    return changed
+    ends = sorted({d["weeks"][-1] for d in regs.values()})
+    print(f"주간 {len(regs)}곳: {max(len(r) for _, r in plan)}주 추가 (~ {ends[-1]})", file=sys.stderr)
+    return any(r for _, r in plan)
 
 
 def update_monthly(fetch, data):

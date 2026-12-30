@@ -37,7 +37,7 @@ R-ONE은 짧은 시간에 여러 번 호출하면 한동안 연결을 거부한�
 ### 주간 지수
 
 ```
-RONE_API_KEY=발급받은키 python3 scripts/fetch_weekly.py 용산구
+RONE_API_KEY=발급받은키 python3 scripts/fetch_weekly.py --top 서울 용산구 종로구 중구
 ```
 
 주간 매매가격지수(`T244183132827305`)를 지역마다 한 번씩 호출해 `prototype/weekly.js`를 만든다. 이 파일에 있는 지역만 화면의 "주간 흐름"에 나온다. `--cached`를 붙이면 호출 없이 받아 둔 응답으로 다시 만든다. 받아 둔 응답은 그달 동안 다시 쓰므로, 새 주 지수를 받을 때는 `--refresh`를 붙인다.
