@@ -53,12 +53,13 @@ def main():
             q = {"STATBL_ID": a.table, "DTACYCLE_CD": "WK", "CLS_ID": hits[0]["ITM_ID"]}
             got = f.rows(get, key, "SttsApiTblData", **q)
             rows = sorted(
-                (r["WRTTIME_DESC"], r["DTA_VAL"]) for r in got
+                (r["WRTTIME_DESC"], r["DTA_VAL"], str(r["WRTTIME_IDTFR_ID"])) for r in got
                 if r.get("DTA_VAL") is not None and r.get("WRTTIME_DESC") and (not item or r.get("ITM_ID") == item["ITM_ID"])
             )
             if not rows:
                 raise SystemExit(f"{name}: 받은 값이 없습니다.")
-            out[name] = {"weeks": [d for d, _ in rows], "v": [round(float(v), 2) for _, v in rows]}
+            # cls, last는 update.py가 마지막 주부터 이어 받을 때 쓴다
+            out[name] = {"cls": hits[0]["ITM_ID"], "last": rows[-1][2], "weeks": [r[0] for r in rows], "v": [round(float(r[1]), 2) for r in rows]}
             print(f"{name}: {len(rows)}주 ({rows[0][0]} ~ {rows[-1][0]})", file=sys.stderr)
     except OSError as e:  # 인증키가 URL에 들어 있으므로 오류 문구에서 가린다
         raise SystemExit("R-ONE 접속 실패: " + str(e).replace(key, "***"))

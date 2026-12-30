@@ -41,3 +41,13 @@ RONE_API_KEY=발급받은키 python3 scripts/fetch_weekly.py 용산구
 ```
 
 주간 매매가격지수(`T244183132827305`)를 지역마다 한 번씩 호출해 `prototype/weekly.js`를 만든다. 이 파일에 있는 지역만 화면의 "주간 흐름"에 나온다. `--cached`를 붙이면 호출 없이 받아 둔 응답으로 다시 만든다. 받아 둔 응답은 그달 동안 다시 쓰므로, 새 주 지수를 받을 때는 `--refresh`를 붙인다.
+
+### 자동 갱신
+
+```
+RONE_API_KEY=발급받은키 python3 scripts/update.py
+```
+
+`data.js`, `weekly.js`에 새로 공표된 달과 주만 이어 붙인다. 저장된 마지막 달(주)부터 요청하면 모든 지역이 한 번에 와서 호출은 표마다 한 번(주간, 매매, 전세, 전세가율, 매수 심리, 거래량)이고, 10분 간격으로 하나씩 부른다. 겹치는 달의 값이 저장된 값과 다르면 붙이지 않고 실패하므로, 그때는 위 스크립트로 전체를 다시 받는다. 접속이 끊기면 다시 시도하지 않는다.
+
+`.github/workflows/update.yml`이 매주 금요일 09:00(KST)에 이 스크립트를 돌려 바뀐 파일을 main에 커밋하고 배포한다. 저장소 Settings → Secrets and variables → Actions에 `RONE_API_KEY`를 등록해야 한다.
