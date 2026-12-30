@@ -97,7 +97,8 @@ def update_monthly(fetch, data):
         if have >= len(months) - 1:  # 매매지수와 같은 달까지 이미 있다
             continue
         back = 1 if k == "vol" else 0  # 거래량은 고쳐진 값을 받으려고 한 달 더 앞에서 시작한다
-        q = {"STATBL_ID": table, "DTACYCLE_CD": "MM", "START_WRTTIME": mid(months[max(0, have - back)])}
+        first = max(0, have - back)  # 응답에 들어 있는 첫 달
+        q = {"STATBL_ID": table, "DTACYCLE_CD": "MM", "START_WRTTIME": mid(months[first])}
         if item_id:
             q["ITM_ID"] = item_id
         t2, s2 = by_name(fetch(**q), item_id)
@@ -105,12 +106,12 @@ def update_monthly(fetch, data):
         plan = []
         for n, a in series:
             s, li = got(n), last_idx(a)
-            if li < have:  # 광주·전남 거래량처럼 이미 끊긴 곳은 그대로 둔다
+            if li + 1 < first:  # 광주·전남 거래량처럼 오래전에 끊긴 곳은 그대로 둔다. 한두 달 늦은 곳은 이어 붙인다
                 plan.append((a, li, {}))
                 continue
-            if s.get(months[li]) is None or (k != "vol" and r2(s[months[li]]) != a[li]):
+            if li >= first and (s.get(months[li]) is None or (k != "vol" and r2(s[months[li]]) != a[li])):
                 raise SystemExit(f"{k} {n} {months[li]} 값이 저장된 값과 달라 붙이지 않았습니다.")
-            new, j = {}, li - back
+            new, j = {}, max(first, li - back)
             while 0 <= j < len(months) and s.get(months[j]) is not None:
                 new[j] = r2(s[months[j]])
                 j += 1
