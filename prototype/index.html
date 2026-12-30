@@ -218,7 +218,7 @@
     <div class="frow"><label for="focusSel">지역</label><select id="focusSel"></select></div>
     <div class="temp" id="temp"></div>
     <div id="fwrap"><canvas id="fchart"></canvas>
-      <div class="fleg"><span><i style="background:var(--green)"></i>매매</span><span><i style="background:var(--white)"></i>전세</span><span>칠한 부분 = 매매와 전세의 벌어진 정도</span><span>아래 막대 = 월 거래량 (초록: 매매가 오른 달)</span></div></div>
+      <div class="fleg"><span><i style="background:var(--green)"></i>매매</span><span class="rent"><i style="background:var(--white)"></i>전세</span><span class="rent">칠한 부분 = 매매와 전세의 벌어진 정도</span><span>아래 막대 = 월 거래량 (초록: 매매가 오른 달)</span></div></div>
     <div class="frow" id="calc"><span>내 집 계산기</span><select id="calcY" aria-label="산 해"></select><select id="calcM" aria-label="산 달"></select><span>에</span><input id="calcAmt" type="number" min="0.1" step="0.1" value="5" aria-label="산 금액(억 원)"><span>억에 샀다면</span><span id="calcOut"></span></div>
   </div>
 
@@ -301,7 +301,7 @@ if(REAL){
   const b=document.getElementById("srcBadge");b.textContent=`한국부동산원 R-ONE, ${REAL.fetched||""} 수집`;
   const miss=(window.KR_MAP||[]).map(d=>d.n).filter(n=>!ALL.some(s=>s.name===n));
   const RMK=REAL.metrics||{};
-  document.getElementById("srcNote").innerHTML=`한국부동산원 R-ONE 월간 아파트 매매가격지수(통계표 ${REAL.table||"-"})입니다.${miss.length?" 아직 받지 못한 지역: "+miss.join(", ")+".":""} ${[["서울","서울 구"],["경기","경기 시군"]].map(([n,t])=>{const got=Object.keys((REAL.sub||{})[n]||{}).length,all=((window.KR_SUB||{})[n]||[]).length;return got>=all?"":got?` ${t}는 ${all}곳 중 ${got}곳만 받았습니다.`:""}).join("")} ${(l=>l.length?"실제 자료를 받지 않은 항목: "+l.join(", ")+" (<a href=\"?sample\">샘플 데이터 화면</a>에서 볼 수 있습니다).":"")([...[["rent","전세"],["ratio","전세가율"]].filter(x=>!RMK[x[0]]).map(x=>x[1]),...[["서울","서울 구"],["경기","경기 시군"]].filter(([n])=>!Object.keys((REAL.sub||{})[n]||{}).length).map(x=>x[1]),...(RMK.rent&&RMK.vol&&RMK.sent?[]:["시장 온도"])])}${(l=>l.length?" 시도 단위로만 받은 지표: "+l.join(", ")+".":"")([["rent","전세"],["ratio","전세가율"],["vol","거래량"],["sent","매수 심리"]].filter(x=>RMK[x[0]]).map(x=>x[1]))}`;
+  document.getElementById("srcNote").innerHTML=`한국부동산원 R-ONE 월간 아파트 매매가격지수(통계표 ${REAL.table||"-"})입니다.${miss.length?" 아직 받지 못한 지역: "+miss.join(", ")+".":""} ${[["서울","서울 구는"],["경기","경기 시군은"]].map(([n,t])=>{const got=Object.keys((REAL.sub||{})[n]||{}).length,all=((window.KR_SUB||{})[n]||[]).length;const no=((window.KR_SUB||{})[n]||[]).map(d=>d.n).filter(x=>!((REAL.sub||{})[n]||{})[x]);return got>=all?"":!got?"":no.length<=5?` ${t.slice(0,-1)} 중 ${no.join(", ")}은 R-ONE에 자료가 없습니다.`:` ${t} ${all}곳 중 ${got}곳만 받았습니다.`}).join("")} ${(l=>l.length?"실제 자료를 받지 않은 항목: "+l.join(", ")+" (<a href=\"?sample\">샘플 데이터 화면</a>에서 볼 수 있습니다).":"")([...[["rent","전세"],["ratio","전세가율"]].filter(x=>!RMK[x[0]]).map(x=>x[1]),...[["서울","서울 구"],["경기","경기 시군"]].filter(([n])=>!Object.keys((REAL.sub||{})[n]||{}).length).map(x=>x[1]),...(RMK.rent&&RMK.vol&&RMK.sent?[]:["시장 온도"])])}${(l=>l.length?" 시도 단위로만 받은 지표: "+l.join(", ")+".":"")([["rent","전세"],["ratio","전세가율"],["vol","거래량"],["sent","매수 심리"]].filter(x=>RMK[x[0]]).map(x=>x[1]+(Object.keys((RMK[x[0]].sub||{})["서울"]||{}).length?"(서울은 구 단위도 있음)":"")))}`;
 }
 else if(FORCE){if(window.APT_DATA)document.getElementById("srcNote").insertAdjacentHTML("beforeend",` <a href="${location.pathname}">실제 지수 화면으로</a>`)}
 else if(window.APT_DATA)document.getElementById("srcBadge").textContent="data.js를 쓸 수 없어 샘플 데이터 표시 (4개월 이상 필요)";
@@ -339,11 +339,13 @@ if(!REAL){
     made.set(a,s.data);
   }
 }
-// 실제 데이터: 시도 단위로 받은 지표만 붙인다. 구 단위는 매매지수뿐이라 서울 보기에서는 매매만 쓴다
+// 실제 데이터: 시도 단위로 받은 지표를 붙인다. 구 단위는 매매지수와 (받았으면) 거래량만 있어 서울 보기에서는 지표를 고르지 않는다
 if(REAL){
   const RM=REAL.metrics||{},ok=k=>RM[k]&&RM[k].regions&&SCOPES.kr.all.every(s=>Array.isArray(RM[k].regions[s.name])&&RM[k].regions[s.name].length===N);
   const got=["rent","ratio","vol","sent"].filter(ok);
   if(got.length)for(const s of SCOPES.kr.all){s.data={sale:s.raw};for(const k of got)s.data[k]=RM[k].regions[s.name]}
+  for(const key in SCOPES){if(key==="kr")continue;const sc=SCOPES[key],top=SCOPES.kr.all.find(s=>s.name===sc.name),sv=((RM.vol||{}).sub||{})[sc.name]||{};
+    for(const s of sc.all){if(s.agg){if(top.data)s.data=top.data}else if(got.includes("vol")&&Array.isArray(sv[s.name])&&sv[s.name].length===N)s.data={sale:s.raw,vol:sv[s.name]}}}
   const whole=k=>ok(k)&&(RM[k].to??N-1)===N-1;   // 끝 달까지 있는 지표만 고를 수 있게 한다
   if(whole("rent"))METRICS.rent={name:"전세",kind:"아파트 전세가격지수"};
   if(whole("ratio"))METRICS.ratio={name:"전세가율",kind:"아파트 전세가율",lvl:true};
@@ -516,7 +518,7 @@ function drawFocus(){
   const s=focusS(),smp=fullData(s),el=document.getElementById("focus");
   fsel.innerHTML=ALL.map(x=>`<option value="${x.id}"${x===s?" selected":""}>${x.name}${x.agg?" (평균)":""}</option>`).join("");
   document.getElementById("focusH").innerHTML=`지역 자세히<span>${s.name}, ${ym(months[i0])} → ${ym(months[i1])}${smp&&!REAL?", 거래량과 매수 심리도 가상의 값":""}</span>`;
-  const tp=document.getElementById("temp"),fw=document.getElementById("fwrap");tp.hidden=fw.hidden=!smp;
+  const tp=document.getElementById("temp"),fw=document.getElementById("fwrap");const vol=!!(s.data&&s.data.vol);tp.hidden=!smp;fw.hidden=!vol;document.querySelectorAll("#fwrap .fleg .rent").forEach(e=>e.hidden=!smp);
   if(smp){
     const h=heat(s,i1);
     if(!h)tp.innerHTML=`<div class="t" style="grid-column:1/-1;display:block">시장 온도는 자료가 ${HEAT_MIN+1}개월 쌓인 ${ym(months[HEAT_MIN])}부터 계산합니다</div>`;
@@ -524,24 +526,24 @@ function drawFocus(){
     else{const col=h.label==="과열"?"var(--red)":h.label==="냉각"?"var(--blue)":"var(--text)";
     const row=(n,v,t)=>`<div class="t"><span>${n}</span><span class="bar"><b style="left:${(v+1)*50}%;background:${col}"></b></span><span class="num">${t}</span></div>`;
     tp.innerHTML=`<div class="big" style="color:${col}" title="세 항목을 −1~1로 바꿔 평균한 값 ${h.score.toFixed(2)}, 0.33보다 크면 과열, −0.33보다 작으면 냉각">${h.label}</div>`+row("가격",h.p[0],`1년 전보다 ${(h.yoy>=0?"+":"")+h.yoy.toFixed(1)}%`)+row("거래량",h.p[1],`평소보다 ${(h.vr>=0?"+":"")+h.vr.toFixed(0)}%${h.vi<i1?", "+ym(months[h.vi])+"까지":""}`)+row("매수 심리",h.p[2],`${Math.round(h.st*10)/10}, 100 넘으면 살 사람이 많음`)}
-    drawFChart(s);
   }
+  if(vol)drawFChart(s);
   drawCalc();
 }
 function drawFChart(s){
   const r=fit(fc),w=r.width,h=r.height;if(!w)return;DPR=Math.min(window.devicePixelRatio||1,2);
   fx.setTransform(DPR,0,0,DPR,0,0);fx.clearRect(0,0,w,h);
   const d=s.data,L=56,Rr=92,T=10,VH=Math.round(h*.24),PB=h-VH-26,n=i1-i0;
-  const sv=[],rv=[];for(let m=i0;m<=i1;m++){sv.push(d.sale[m]/d.sale[i0]*100-100);rv.push(d.rent[m]/d.rent[i0]*100-100)}
+  const sv=[],rv=[];for(let m=i0;m<=i1;m++){sv.push(d.sale[m]/d.sale[i0]*100-100);if(d.rent)rv.push(d.rent[m]/d.rent[i0]*100-100)}
   let lo=Math.min(0,...sv,...rv),hi=Math.max(0,...sv,...rv);const pad=(hi-lo||1)*.08;lo-=pad;hi+=pad;
   const X=k=>L+(w-L-Rr)*k/n,Y=v=>T+(PB-T)*(1-(v-lo)/(hi-lo));
   fx.font=F.num;fx.textBaseline="middle";fx.textAlign="right";
   const st=niceStep(hi-lo);for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){fx.strokeStyle=Math.abs(v)<1e-9?"rgba(255,255,255,.22)":"rgba(255,255,255,.06)";fx.beginPath();fx.moveTo(L,Y(v));fx.lineTo(w-Rr,Y(v));fx.stroke();fx.fillStyle=DIM;fx.fillText((v>0?"+":"")+Math.round(v*10)/10+"%",L-8,Y(v))}
-  fx.beginPath();sv.forEach((v,k)=>k?fx.lineTo(X(k),Y(v)):fx.moveTo(X(k),Y(v)));for(let k=n;k>=0;k--)fx.lineTo(X(k),Y(rv[k]));fx.closePath();fx.fillStyle="rgba(62,207,142,.13)";fx.fill();
-  for(const[v,c]of[[rv,"#d9d9d9"],[sv,GREEN]]){fx.beginPath();v.forEach((y,k)=>k?fx.lineTo(X(k),Y(y)):fx.moveTo(X(k),Y(y)));fx.strokeStyle=c;fx.lineWidth=1.6;fx.lineJoin="round";fx.stroke()}
+  if(d.rent){fx.beginPath();sv.forEach((v,k)=>k?fx.lineTo(X(k),Y(v)):fx.moveTo(X(k),Y(v)));for(let k=n;k>=0;k--)fx.lineTo(X(k),Y(rv[k]));fx.closePath();fx.fillStyle="rgba(62,207,142,.13)";fx.fill()}
+  for(const[v,c]of d.rent?[[rv,"#d9d9d9"],[sv,GREEN]]:[[sv,GREEN]]){fx.beginPath();v.forEach((y,k)=>k?fx.lineTo(X(k),Y(y)):fx.moveTo(X(k),Y(y)));fx.strokeStyle=c;fx.lineWidth=1.6;fx.lineJoin="round";fx.stroke()}
   fx.lineWidth=1;fx.textAlign="left";
-  let ya=Y(sv[n]),yb=Y(rv[n]);if(Math.abs(ya-yb)<14){const mid=(ya+yb)/2,up=ya<=yb?-7:7;ya=mid+up;yb=mid-up}
-  fx.fillStyle=GREEN;fx.fillText("매매 "+(sv[n]>=0?"+":"")+sv[n].toFixed(1)+"%",w-Rr+8,ya);fx.fillStyle="#d9d9d9";fx.fillText("전세 "+(rv[n]>=0?"+":"")+rv[n].toFixed(1)+"%",w-Rr+8,yb);
+  let ya=Y(sv[n]),yb=d.rent?Y(rv[n]):1e9;if(Math.abs(ya-yb)<14){const mid=(ya+yb)/2,up=ya<=yb?-7:7;ya=mid+up;yb=mid-up}
+  fx.fillStyle=GREEN;fx.fillText("매매 "+(sv[n]>=0?"+":"")+sv[n].toFixed(1)+"%",w-Rr+8,ya);fx.fillStyle="#d9d9d9";if(d.rent)fx.fillText("전세 "+(rv[n]>=0?"+":"")+rv[n].toFixed(1)+"%",w-Rr+8,yb);
   const vs=d.vol.slice(i0,i1+1).filter(v=>v!=null),vm=Math.max(1,...vs),bw=Math.max(1,(w-L-Rr)/(n+1)*.7),VB=h-18;
   for(let m=i0;m<=i1;m++){if(d.vol[m]==null)continue;const bh=d.vol[m]/vm*VH;fx.fillStyle=m&&d.sale[m]>=d.sale[m-1]?"rgba(62,207,142,.55)":"rgba(255,107,107,.5)";fx.fillRect(X(m-i0)-bw/2,VB-bh,bw,bh)}
   fx.fillStyle=DIM;fx.textAlign="right";fx.fillText(vs.length?vm.toLocaleString()+"건":"",L-8,VB-VH+4);
@@ -604,7 +606,7 @@ function fit(c){
   if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   return c._r;
 }
-function resize(){for(const c of document.querySelectorAll("canvas"))c._r=null;mapKey=null;stickTop();const r=fit(cv);W=r.width;H=r.height;fitScene();const m=fit(mc);MW=m.width;MH=m.height;drawBrush();if(ready&&fullData(focusS()))drawFChart(focusS());drawWeekly();invalidate()}
+function resize(){for(const c of document.querySelectorAll("canvas"))c._r=null;mapKey=null;stickTop();const r=fit(cv);W=r.width;H=r.height;fitScene();const m=fit(mc);MW=m.width;MH=m.height;drawBrush();if(ready&&(focusS().data||{}).vol)drawFChart(focusS());drawWeekly();invalidate()}
 const XW=1.55,ZD=.95;let YH=1.1;
 function P(x,y,z){
   y-=YH*.5;
