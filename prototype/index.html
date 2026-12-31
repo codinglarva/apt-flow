@@ -1201,10 +1201,11 @@ function drawWeekly(){
 let wkRankKey="";
 function drawWkRank(){
   const el=document.getElementById("wkRank"),names=Object.keys(WK);if(names.length<2)return;
-  const key=wkSpan+"|"+wkSel.value;if(key===wkRankKey)return;wkRankKey=key;
+  const key=wkSpan+"|"+wkSel.value;if(key===wkRankKey)return;wkRankKey=key;const foc=el.contains(document.activeElement)&&document.activeElement.dataset.n;
   const rows=names.map(n=>{const d=WK[n],a=wkSpan?Math.max(0,wkBack(d,wkSpan)):0;return{n,c:d.v[d.v.length-1]/d.v[a]*100-100}}).sort((a,b)=>b.c-a.c),mx=Math.max(.01,...rows.map(x=>Math.abs(x.c)));
   el.hidden=false;el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
   el.innerHTML=rows.map((x,i)=>`<button data-n="${x.n}" class="${x.n===wkSel.value?"on":""}" aria-pressed="${x.n===wkSel.value}"><span class="n">${i+1}</span><i style="background:var(--green)"></i><span>${x.n}</span><span class="bar"><b style="left:${x.c<0?50-Math.abs(x.c)/mx*50:50}%;width:${Math.max(1.5,Math.abs(x.c)/mx*50)}%;background:${x.c>=0?"var(--green)":"var(--red)"}"></b></span><span class="p num ${x.c>=0?"up":"down"}">${wkPct(x.c)}</span></button>`).join("");
+  if(foc)[...el.children].find(b=>b.dataset.n===foc).focus();
 }
 function wkMove(e){
   const g=wkGeo;if(!g)return;const b=wkc.getBoundingClientRect(),t=g.t0+(e.clientX-b.left-g.L)/(g.w-g.L-g.Rr)*g.tw;
