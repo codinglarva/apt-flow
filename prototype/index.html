@@ -140,7 +140,7 @@
   .fleg i{display:inline-block;width:10px;height:2px;vertical-align:middle;margin-right:5px}
   .wkstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 16px}
   .wkstats div{font-size:var(--sm);color:var(--mute)} .wkstats b{display:block;font-size:var(--lg);font-weight:var(--w6);margin-top:2px}
-  #wkwrap{position:relative} #wkc{width:100%;height:280px;display:block;touch-action:pan-y}
+  #wkRank{border:0;padding:0;background:transparent} #wkwrap{position:relative} #wkc{width:100%;height:280px;display:block;touch-action:pan-y}
   @media (max-width:760px){.wkstats{grid-template-columns:repeat(2,1fr)} #wkc{height:220px}}
   @media (max-width:760px){.temp{grid-template-columns:1fr} .temp .big{grid-row:auto} .temp .t{grid-template-columns:64px minmax(40px,1fr) auto}}
   .note a{color:var(--green)}
@@ -228,6 +228,7 @@
       <div class="seg" id="wkP"><button data-w="13">3개월</button><button data-w="26">6개월</button><button data-w="52" class="on">1년</button><button data-w="156">3년</button><button data-w="0">전체</button></div></div>
     <div class="wkstats" id="wkStats"></div>
     <div id="wkwrap"><canvas id="wkc"></canvas><div id="wkTip" class="tip"></div></div>
+    <div class="rank" id="wkRank" hidden></div>
   </div>
 
   <h2 id="lagH">먼저 움직인 지역</h2>
@@ -1176,6 +1177,7 @@ function drawWeekly(){
   const n=d.v.length,a=wkSpan?Math.max(0,wkBack(d,wkSpan)):0,last=d.v[n-1];
   document.getElementById("wkH").innerHTML=`주간 흐름<span>${wkSel.value}, ${wkDay(d.weeks[a])} → ${wkDay(d.weeks[n-1])}, 한국부동산원 주간 매매가격지수 (월요일 기준)</span>`;
   document.getElementById("wkStats").innerHTML=[[1,"지난주보다"],[4,"4주 전보다"],[12,"12주 전보다"],[52,"1년 전보다"]].map(([k,t])=>{const i=wkBack(d,k);if(i<0)return"";const c=last/d.v[i]*100-100,gap=Math.round((Date.parse(d.weeks[n-1])-Date.parse(d.weeks[i]))/6048e5);if(k===1&&gap>1)t=gap+"주 전보다";return`<div>${t}<b class="num ${c>=0?"up":"down"}">${wkPct(c)}</b></div>`}).join("");
+  drawWkRank();
   const r=fit(wkc),w=r.width,h=r.height;if(!w)return;
   wkx.setTransform(DPR,0,0,DPR,0,0);wkx.clearRect(0,0,w,h);
   const L=56,Rr=76,T=12,B=h-24,m=n-1-a,val=k=>d.v[a+k]/d.v[a]*100-100;
@@ -1195,6 +1197,16 @@ function drawWeekly(){
   wkx.beginPath();wkx.arc(X(m),Y(e),3,0,7);wkx.fillStyle=GREEN;wkx.fill();
   if(wkHover>=0&&wkHover<=m){const x=X(wkHover),y=Y(val(wkHover));wkx.strokeStyle="rgba(255,255,255,.25)";wkx.lineWidth=1;wkx.beginPath();wkx.moveTo(x,T);wkx.lineTo(x,B);wkx.stroke();wkx.beginPath();wkx.arc(x,y,3.5,0,7);wkx.fillStyle="#fff";wkx.fill()}
 }
+// 구별 순위: 고른 기간 동안의 변동률. 누르면 위 차트가 그 구로 바뀐다
+let wkRankKey="";
+function drawWkRank(){
+  const el=document.getElementById("wkRank"),names=Object.keys(WK);if(names.length<2)return;
+  const key=wkSpan+"|"+wkSel.value;if(key===wkRankKey)return;wkRankKey=key;const foc=el.contains(document.activeElement)&&document.activeElement.dataset.n;
+  const rows=names.map(n=>{const d=WK[n],a=wkSpan?Math.max(0,wkBack(d,wkSpan)):0;return{n,c:d.v[d.v.length-1]/d.v[a]*100-100}}).sort((a,b)=>b.c-a.c),mx=Math.max(.01,...rows.map(x=>Math.abs(x.c)));
+  el.hidden=false;el.style.gridTemplateRows=`repeat(${Math.ceil(rows.length/2)},auto)`;
+  el.innerHTML=rows.map((x,i)=>`<button data-n="${x.n}" class="${x.n===wkSel.value?"on":""}" aria-pressed="${x.n===wkSel.value}"><span class="n">${i+1}</span><i style="background:var(--green)"></i><span>${x.n}</span><span class="bar"><b style="left:${x.c<0?50-Math.abs(x.c)/mx*50:50}%;width:${Math.max(1.5,Math.abs(x.c)/mx*50)}%;background:${x.c>=0?"var(--green)":"var(--red)"}"></b></span><span class="p num ${x.c>=0?"up":"down"}">${wkPct(x.c)}</span></button>`).join("");
+  if(foc)[...el.children].find(b=>b.dataset.n===foc).focus();
+}
 function wkMove(e){
   const g=wkGeo;if(!g)return;const b=wkc.getBoundingClientRect(),t=g.t0+(e.clientX-b.left-g.L)/(g.w-g.L-g.Rr)*g.tw;
   let k=0;while(k<g.m&&Math.abs(g.ts(k+1)-t)<=Math.abs(g.ts(k)-t))k++;
@@ -1207,7 +1219,8 @@ function wkMove(e){
 }
 if(Object.keys(WK).length){
   document.getElementById("wkH").hidden=document.getElementById("wk").hidden=false;
-  wkSel.innerHTML=Object.keys(WK).map(n=>`<option>${n}</option>`).join("");wkSel.hidden=Object.keys(WK).length<2;
+  wkSel.innerHTML=Object.keys(WK).map(n=>`<option>${n}</option>`).join("");wkSel.hidden=Object.keys(WK).length<2;if(WK["용산구"])wkSel.value="용산구";
+  document.getElementById("wkRank").onclick=e=>{const b=e.target.closest("button");if(!b)return;wkSel.value=b.dataset.n;wkSel.onchange()};
   wkSel.onchange=()=>{wkHover=-1;wkTip.style.display="none";drawWeekly()};
   document.getElementById("wkP").onclick=e=>{const b=e.target.closest("button");if(!b)return;wkSpan=+b.dataset.w;for(const x of b.parentNode.children)x.classList.toggle("on",x===b);wkHover=-1;wkTip.style.display="none";drawWeekly()};
   wkc.addEventListener("pointermove",wkMove);wkc.addEventListener("pointerdown",wkMove);
